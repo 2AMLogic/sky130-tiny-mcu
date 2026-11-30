@@ -2,8 +2,10 @@
 # test-setup-env.sh — fixture test for setup-env.sh's check modes (#21, #26).
 #
 # Hermetic: every tool is a stub on a throwaway PATH, the PDK is a throwaway
-# PDK_ROOT, and the cocotb probe is a stub python3 that answers only that one
-# invocation. Each case states its whole environment explicitly (CASE_ENV).
+# PDK_ROOT, the cocotb probe is a stub python3 that answers only that one
+# invocation, and the subject is a staged copy of setup-env.sh and
+# layout/toolchain.json. Each case states its whole environment explicitly
+# (CASE_ENV).
 # Asserts BOTH outcomes of each mode:
 #   --check      unchanged by the flow pins — passes with only the simulation
 #                stubs present (the hosted CI shape: no PDK, klt, Yosys or
@@ -21,27 +23,29 @@ set -euo pipefail
 export LC_ALL=C
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-setup="$here/../setup-env.sh"
-if [[ ! -x "$setup" ]]; then
-  echo "test-setup-env: missing executable $setup" >&2
+real_setup="$here/../setup-env.sh"
+if [[ ! -x "$real_setup" ]]; then
+  echo "test-setup-env: missing executable $real_setup" >&2
   exit 2
 fi
 
 work="$(mktemp -d)"
 repo_root="$(cd "$here/../.." && pwd)"
-# The klt-resolution cases must see the repo the way a fresh checkout sees
-# it: no .venv. A real cold-start .venv (gitignored) is stashed for the
-# test's duration and restored on exit, whatever the exit path.
-stashed_venv=0
-if [[ -e "$repo_root/.venv" ]]; then
-  mv "$repo_root/.venv" "$work/venv-stash"
-  stashed_venv=1
-fi
-cleanup() {
-  [[ "$stashed_venv" == 1 ]] && mv "$work/venv-stash" "$repo_root/.venv"
-  rm -rf "$work"
+trap 'rm -rf "$work"' EXIT
+
+stage_repo() { # stage_repo <dir> : a throwaway repo carrying copies of the
+  # subject files (setup-env.sh with its +x bit, layout/toolchain.json); the
+  # checkout is only ever read
+  mkdir -p "$1/scripts" "$1/layout"
+  cp -p "$real_setup" "$1/scripts/setup-env.sh"
+  cp "$repo_root/layout/toolchain.json" "$1/layout/toolchain.json"
 }
-trap cleanup EXIT
+# Every case runs against a staged copy, so the checkout's .venv (gitignored,
+# possibly a real cold-start one) is never touched and the klt-resolution
+# cases see the repo the way a fresh checkout sees it: no .venv.
+subject="$work/subject"
+stage_repo "$subject"
+setup="$subject/scripts/setup-env.sh"
 
 pass=0
 fail=0
@@ -83,21 +87,14 @@ log_lacks() {
   fi
 }
 
-resolve_case() { # resolve_case <desc> <want-substring-or-equal>
+resolve_case() { # resolve_case <desc> <want-exact>
   local desc="$1" want="$2" got
   got="$(env PATH="$STUB_BIN:/usr/bin:/bin" HOME="$work/home" "${CASE_ENV[@]}" \
       "$setup" --klt-bin)" || true
-  if [[ "$want" == =* ]]; then
-    want="${want#=}"
-    if [[ "$got" == "$want" ]]; then
-      pass=$((pass + 1)); echo "PASS: $desc ($got)"
-    else
-      fail=$((fail + 1)); echo "FAIL: $desc — expected exactly '$want', got '$got'" >&2
-    fi
-  elif [[ "$got" == *"$want"* ]]; then
+  if [[ "$got" == "$want" ]]; then
     pass=$((pass + 1)); echo "PASS: $desc ($got)"
   else
-    fail=$((fail + 1)); echo "FAIL: $desc — expected '$want' in '$got'" >&2
+    fail=$((fail + 1)); echo "FAIL: $desc — expected exactly '$want', got '$got'" >&2
   fi
 }
 
@@ -192,10 +189,9 @@ run_case 1 "--check-flow fails when klt does not say which engine it was tested 
 # layout/toolchain.json states the same engine pin: a drifted COPY of the pin
 # files must fail (the real file is never touched)
 drift="$work/repo"
-mkdir -p "$drift/scripts" "$drift/layout"
-cp "$setup" "$drift/scripts/setup-env.sh"
-sed -E 's/("klayout_package_pin": ")[^"]*/\10.0.0-drift/' \
-    "$repo_root/layout/toolchain.json" >"$drift/layout/toolchain.json"
+stage_repo "$drift"
+sed -i -E 's/("klayout_package_pin": ")[^"]*/\10.0.0-drift/' \
+    "$drift/layout/toolchain.json"
 grep -q '"klayout_package_pin": "0.0.0-drift"' "$drift/layout/toolchain.json"
 CASE_ENV=("${FLOW_OK[@]}")
 SETUP="$drift/scripts/setup-env.sh" \
@@ -204,8 +200,7 @@ log_has "  ...naming both values" "^FAIL  toolchain +layout/toolchain\\.json kla
 # klt_required_commands removed from a COPY of the manifest: the check must
 # fail naming the field, not pass on an empty list
 nolist="$work/repo-nolist"
-mkdir -p "$nolist/scripts" "$nolist/layout"
-cp "$setup" "$nolist/scripts/setup-env.sh"
+stage_repo "$nolist"
 python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -221,8 +216,7 @@ log_has "  ...naming the field" "^FAIL  klt-commands +.*klt_required_commands"
 for shape in '[]' '[""]'; do
     empty="$work/repo-empty"
     rm -rf "$empty"
-    mkdir -p "$empty/scripts" "$empty/layout"
-    cp "$setup" "$empty/scripts/setup-env.sh"
+    stage_repo "$empty"
     python3 -c '
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -244,11 +238,8 @@ run_case 1 "--check-flow fails on an OpenROAD mismatch"
 # by the pin file itself): a drifted COPY of the script must fail naming
 # both versions (the real file is never touched)
 floor="$work/repo-floor"
-mkdir -p "$floor/scripts" "$floor/layout"
-sed -E 's/^PIN_KLAYOUT="[^"]*"/PIN_KLAYOUT="0.29.1"/' \
-    "$setup" >"$floor/scripts/setup-env.sh"
-chmod +x "$floor/scripts/setup-env.sh"
-cp "$repo_root/layout/toolchain.json" "$floor/layout/toolchain.json"
+stage_repo "$floor"
+sed -i -E 's/^PIN_KLAYOUT="[^"]*"/PIN_KLAYOUT="0.29.1"/' "$floor/scripts/setup-env.sh"
 CASE_ENV=("${FLOW_OK[@]}")
 SETUP="$floor/scripts/setup-env.sh" \
     run_case 1 "--check-flow fails when PIN_KLAYOUT sits below the declared floor"
@@ -262,37 +253,30 @@ CASE_ENV=(COCOTB_V= PDK_ROOT="$work/pdk")
 run_case 1 "--check-flow still verifies the simulation pins (cocotb missing)"
 
 # ---- --klt-bin resolution order ----------------------------------------------
-fake_pdk 0000000000000000000000000000000000000000
 CASE_ENV=(KLT_V=0.9.3.dev1)
-resolve_case "--klt-bin ignores a PATH klt off the pin" "=uvx --from klayout-tools==0.9.2 --with klayout==0.30.12 klt"
+resolve_case "--klt-bin ignores a PATH klt off the pin" "uvx --from klayout-tools==0.9.2 --with klayout==0.30.12 klt"
 CASE_ENV=(KLT_V=0.9.2)
-resolve_case "--klt-bin uses a PATH klt carrying the pin" "=klt"
+resolve_case "--klt-bin uses a PATH klt carrying the pin" "klt"
 
-# a cold-start .venv carrying the pin wins over both PATH forms (.venv is
-# gitignored; the case is skipped when a real one exists). Its stub is the
-# PATH stub with the version frozen at the pin, so the engine cases below can
-# keep the PATH klt off-pin and still resolve to the .venv.
-if [[ -x "$repo_root/.venv/bin/klt" ]]; then
-  pass=$((pass + 1))
-  echo "PASS: --klt-bin .venv case skipped (a real .venv/bin/klt exists)"
-else
-  mkdir -p "$repo_root/.venv/bin"
-  sed 's/\${KLT_V:-0\.9\.2}/0.9.2/g' "$STUB_BIN/klt" >"$repo_root/.venv/bin/klt"
-  chmod +x "$repo_root/.venv/bin/klt"
-  CASE_ENV=(KLT_V=0.9.3.dev1)
-  resolve_case "--klt-bin prefers .venv/bin/klt at the pin" "=$repo_root/.venv/bin/klt"
-  # --check-flow then judges the engine that .venv loads (the first flow-smoke
-  # record's shape: .venv klt 0.9.2 on klayout 0.30.13)
-  fake_pdk f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
-  MODE=(--check-flow)
-  CASE_ENV=("${FLOW_OK[@]}" KLT_V=0.9.3.dev1 KLT_KLAYOUT_V=0.30.13)
-  run_case 1 "--check-flow fails on a .venv klt at the pin whose klayout engine drifted"
-  log_has "  ...resolved to the .venv, not the PATH klt" "^FAIL  klayout +.*loaded by .*\\.venv/bin/klt"
-  CASE_ENV=("${FLOW_OK[@]}" KLT_V=0.9.3.dev1)
-  run_case 0 "--check-flow passes on a .venv klt at the pin with the engine at the pin"
-  log_has "  ...resolved to the .venv" "^ok    klayout +.*loaded by .*\\.venv/bin/klt"
-  rm -rf "$repo_root/.venv"
-fi
+# a cold-start .venv carrying the pin wins over both PATH forms. Its stub is
+# the PATH stub with the version frozen at the pin, so the engine cases below
+# can keep the PATH klt off-pin and still resolve to the .venv.
+mkdir -p "$subject/.venv/bin"
+sed 's/\${KLT_V:-0\.9\.2}/0.9.2/g' "$STUB_BIN/klt" >"$subject/.venv/bin/klt"
+chmod +x "$subject/.venv/bin/klt"
+CASE_ENV=(KLT_V=0.9.3.dev1)
+resolve_case "--klt-bin prefers .venv/bin/klt at the pin" "$subject/.venv/bin/klt"
+# --check-flow then judges the engine that .venv loads (the first flow-smoke
+# record's shape: .venv klt 0.9.2 on klayout 0.30.13)
+fake_pdk f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+MODE=(--check-flow)
+CASE_ENV=("${FLOW_OK[@]}" KLT_V=0.9.3.dev1 KLT_KLAYOUT_V=0.30.13)
+run_case 1 "--check-flow fails on a .venv klt at the pin whose klayout engine drifted"
+log_has "  ...resolved to the .venv, not the PATH klt" "^FAIL  klayout +.*loaded by .*\\.venv/bin/klt"
+CASE_ENV=("${FLOW_OK[@]}" KLT_V=0.9.3.dev1)
+run_case 0 "--check-flow passes on a .venv klt at the pin with the engine at the pin"
+log_has "  ...resolved to the .venv" "^ok    klayout +.*loaded by .*\\.venv/bin/klt"
+rm -rf "$subject/.venv"
 
 echo "----"
 echo "test-setup-env: $pass passed, $fail failed"
