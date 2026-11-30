@@ -28,11 +28,13 @@ Reference points, all read **2026-11-19**:
 
 Using the raw cell areas of record 0002, the indicative core estimate is
 ≈ 0.008 mm². The 256 B array costs ≈ 0.0410 mm² in flops or ≈ 0.03075 mm²
-in latches, including the 144 B RF
-in either case. Decode, arbitration, reset logic, boot FSM, peripherals,
-clock ring, placement and routing still have to fit. The 0.05 mm² stretch
-leaves only ≈ 0.011 mm² after the core estimate and latch bits. Its
-feasibility requires a routed measurement.
+in latches, including the 144 B RF, plus ≈ 0.0180 mm² of read-select tree
+(record 0002). Raw array, read tree and core total ≈ 0.067 mm² in flops
+and ≈ 0.057 mm² in latches. Decode, write gating, reset logic, boot FSM,
+peripherals, clock ring, placement and routing still have to fit. The
+0.05 mm² stretch is already exceeded by the raw sum with latches, so it is
+**withdrawn**: it fails the arithmetic this record uses to drop other
+stretches. A smaller claim needs a new record with a measurement.
 
 ## Decision
 
@@ -61,7 +63,7 @@ feasibility requires a routed measurement.
    archived final report. The first command on the report prints both
    footprints in µm². The second exits successfully only when the routed
    core meets the selected limit. Use 100000 µm² for target, 150000 for
-   fallback and 50000 for stretch (1 mm² = 1,000,000 µm²).
+   fallback (the withdrawn stretch has no limit) (1 mm² = 1,000,000 µm²).
 
    ```sh
    report=verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/place-and-route.json
@@ -80,11 +82,9 @@ feasibility requires a routed measurement.
    report paths so the measurement can be reproduced from a clean checkout.
 4. **AREA row targets** (unchanged from the draft, now method-bound):
    target ≤ **0.10 mm²** post-route core area for the full MCU; fallback
-   ≤ **0.15 mm²** for the full target MCU. The ≤ **0.05 mm²** stretch
-   must demonstrate the same 256 B capacity, 112 B usable map and enabled
-   CSRs with the latch implementation. Publish the configuration and verify
-   latch timing, DRC and LVS alongside its measured area. Report the external
-   boot flash and board reset source alongside any system comparison.
+   ≤ **0.15 mm²** for the full target MCU. There is no stretch row: the former ≤ 0.05 mm² stretch is withdrawn (Context).
+   Report the external boot flash and board reset source alongside any
+   system comparison.
 5. **Claim language rule**: the words "smallest", "world's smallest", or
    any comparative size claim appear in this repo only together with the
    measured post-route area of item 1 and the comparison set of item 2.

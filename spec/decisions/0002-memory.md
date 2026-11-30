@@ -44,6 +44,21 @@ assumed):
 | 512 B | 4,096 | 0.082 mm² | 0.062 mm² |
 | 1 KB (draft stretch) | 8,192 | **0.164 mm²** | 0.123 mm² |
 
+Storage bits are not the whole array. Reading a flop or latch array needs
+a read-select tree. At one `mux4_1` (26.2752 µm², `tt_025C_1v80` liberty,
+read 2026-11-30) per three bits of the 2,048:1 tree, or ≈ 683 cells for
+256 B, the tree costs ≈ 0.0180 mm². Write-enable gating, decode, bus
+registering and the 8-bit read register come on top. Raw array plus
+read tree, before the core, is therefore:
+
+| Configuration | Flops + read tree | Latches + read tree | With core (≈ 0.0079 mm², 0006) |
+|---|---|---|---|
+| **256 B (target)** | ≈ 0.059 mm² | ≈ 0.049 mm² | ≈ 0.067 mm² flops, ≈ 0.057 mm² latches |
+| 512 B | ≈ 0.118 mm² | ≈ 0.097 mm² | ≈ 0.126 mm² flops, ≈ 0.105 mm² latches |
+
+These are raw-cell sums, not measurements. Placement utilization, routing,
+decode, boot FSM, peripherals and the clock ring still add area.
+
 The AREA row budget is ≤ 0.10 mm² (draft row, kept). A 1 KB flop array alone
 is 0.164 mm² of raw cells — more than the whole budget — so the draft's
 1 KB stretch is arithmetically unreachable and is dropped rather than
@@ -82,11 +97,11 @@ carried as a dead row.
 3. **Fallback implementation.** A 256 B latch array keeps the same RF,
    image and software map. Use it only with verified latch timing and a
    measured layout. A 128 B array is 16 B short of the RF alone.
-4. **Capacity stretch.** A 512 B latch build must meet the 0.10 mm² target.
-   The complemented RF indices occupy `0x170–0x1FF`, leaving 368 B below.
-   Its boot image fills that larger firmware region. For the separate
-   CSR-disabled variant, keep the same firmware boundary and reserve the
-   16 unused RF bytes so that its boot format stays compatible.
+4. **Capacity stretch: withdrawn.** The draft's 512 B latch build is
+   dropped. Its raw cells plus read tree and the core already total
+   ≈ 0.105 mm² (table above), above the 0.10 mm² target before any
+   routing, so it fails the arithmetic this record used to drop the 1 KB
+   stretch. A larger array needs a new record with a measurement.
 
 The sizing and translation follow the pinned RTL, read 2026-11-25.
 [Servile parameters](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/servile/servile.v),
@@ -103,11 +118,12 @@ The sizing and translation follow the pinned RTL, read 2026-11-25.
   macro-based SoC can afford this because its budget is 3.8 mm²; this
   block's is 0.10 mm².
 - **Latch array at 256 B as the target.** Rejected for the target row, kept
-  as the fallback and for the 512 B stretch. The dlxtp_1 saves about 25%
+  as the fallback. The dlxtp_1 saves about 25%
   of raw storage area. Its transparent phase needs timing verification.
 - **Split RF (own array) + 256 B main RAM.** Rejected: adds ≈ 0.0231 mm² of
   storage flops to gain 144 B of firmware capacity. The shared adapter
   allows one physical array to serve both ports within the area budget.
+- **512 B stretch.** Dropped with the read-tree arithmetic above.
 - **1 KB stretch.** Dropped with the arithmetic above (0.164 mm² raw flops
   > 0.10 mm² budget).
 
