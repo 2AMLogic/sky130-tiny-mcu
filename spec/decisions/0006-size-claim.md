@@ -38,61 +38,88 @@ stretches. A smaller claim needs a new record with a measurement.
 
 ## Decision
 
-1. **AREA grades the routed placement core of the full MCU.** Use the
-   top-level `core_area_um2` in the final `klt place-and-route` report.
-   It measures the core floorplan, including whitespace, for the design
-   containing SERV, RAM, clock ring, boot logic and peripherals. Require
-   a clean DRC and matching LVS for the same routed layout. Report the
-   padless die footprint (`die_area_um2`) separately. Also record the
-   bounding box of the routed GDS top cell as the extent of drawn geometry.
-   Pins and routing can extend beyond the placement core.
+1. **AREA grades the routed cell area of the full MCU, not the requested
+   floorplan.** In the final `klt place-and-route` report, `core_area_um2`
+   is the request snapped to the site grid and is identical at the
+   floorplan, place, CTS and route stages (measured on the committed smoke
+   report, below): it is chosen by whoever writes the request, so it is
+   **not** graded. The graded figure is the routed instance area,
+   `cell_area_um2 = core_area_um2 x utilization_pct / 100`, taking
+   `utilization_pct` from the `route` stage entry of the same report. It is
+   determined by the design (SERV, RAM, clock ring, boot logic,
+   peripherals, plus the timing-repair and clock-tree cells the flow
+   inserted) and cannot be changed by requesting a larger or smaller core.
+   Always publish `core_area_um2`, `utilization_pct` and `die_area_um2`
+   beside it, and archive the final request. Require a clean DRC and
+   matching LVS for the same routed layout. Also record the bounding box of
+   the routed GDS top cell as the extent of drawn geometry; pins and
+   routing can extend beyond the placement core.
 2. **The comparison set** a size claim must name:
    - **SERV minimal config synthesized in *this* repo's flow on sky130** —
      the apples-to-apples anchor, from the same pinned tree, synthesized
-     and routed by the same commands. Extract `core_area_um2` by the same
-     rule in item 1 and publish it beside the MCU core area.
+     and routed by the same commands. Extract `cell_area_um2` by the same
+     rule in item 1 and publish it beside the MCU figure, so both are
+     design-determined sizes and not two chosen floorplans.
      (SERV's own 2.1kGE figure is quoted only as *their* number, with its
      "excluding register file" caveat attached.)
    - **Commercial 8-pin MCUs, published-die-area only** (e.g. the
      r/nicechips parts in the README), each cited to its datasheet. Use
-     the MCU's separate die figure for this comparison and disclose the
-     padless boundary and the commercial part's pad inclusion where known.
+     `die_area_um2` is an echo of the requested die box and measures nothing
+     about the design, so it is not compared against a measured commercial
+     figure. Compare `cell_area_um2` and the GDS top-cell bounding box
+     (item 1) with the published die area, and disclose that the MCU figure
+     is padless and whether the commercial part's die includes pads, where
+     known.
 3. **Extract and grade the area.** From the repo root, the following
    commands use the [committed smoke report](../../verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/place-and-route.json)
    as a worked example. For the MCU or SERV, set `report` to that build's
-   archived final report. The first command on the report prints both
-   footprints in µm². The second exits successfully only when the routed
-   core meets the selected limit. Use 100000 µm² for target, 150000 for
-   fallback (the withdrawn stretch has no limit) (1 mm² = 1,000,000 µm²).
+   archived final report. The first command prints the request-derived
+   footprints and the graded routed cell area in µm². The second exits
+   successfully only when the routed cell area meets the selected limit.
+   Use 100000 µm² for target, 150000 for fallback (the withdrawn stretch
+   has no limit) (1 mm² = 1,000,000 µm²).
 
    ```sh
    report=verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/place-and-route.json
-   jq '{core_area_um2, die_area_um2}' "$report"
+   jq '(.stages[] | select(.name == "route")) as $r
+     | {core_area_um2, die_area_um2, utilization_pct: $r.utilization_pct,
+        cell_area_um2: (.core_area_um2 * $r.utilization_pct / 100)}' "$report"
    jq -e --argjson limit_um2 100000 '
      select(.status == "ok" and .stage_reached == "route")
-     | .core_area_um2 | numbers | . > 0 and . <= $limit_um2
+     | (.stages[] | select(.name == "route")) as $r
+     | (.core_area_um2 * $r.utilization_pct / 100)
+     | numbers | . > 0 and . <= $limit_um2
    ' "$report"
    ```
 
-   The smoke counter reports 1506.44 µm² of core and 3600 µm² of die.
+   The smoke counter reports 1506.44 µm² of core (identical at floorplan,
+   place, CTS and route), 3600 µm² of die (an exact echo of the requested
+   `die_area_um`) and 22.3422 % utilization at route, so its graded
+   `cell_area_um2` is ≈ 336.6 µm² — about 22 % of the core figure.
    Its clock pin at x = 0.4 µm lies outside the [requested core](../../flow/smoke/par.json),
    whose left edge is at 10 µm. These figures demonstrate the extraction
    method. For a design claim, archive the build configuration, flow
    requests and commands, tool/PDK pins, routed report, GDS and signoff
    report paths so the measurement can be reproduced from a clean checkout.
-4. **AREA row targets** (unchanged from the draft, now method-bound):
-   target ≤ **0.10 mm²** post-route core area for the full MCU; fallback
-   ≤ **0.15 mm²** for the full target MCU. There is no stretch row: the former ≤ 0.05 mm² stretch is withdrawn (Context).
+4. **AREA row targets** (limits unchanged from the draft, now bound to the
+   design-determined figure of item 1): target ≤ **0.10 mm²** routed cell
+   area for the full MCU; fallback ≤ **0.15 mm²** for the full target MCU. There is no stretch row: the former ≤ 0.05 mm² stretch is withdrawn (Context).
    Report the external boot flash and board reset source alongside any
    system comparison.
 5. **Claim language rule**: the words "smallest", "world's smallest", or
    any comparative size claim appear in this repo only together with the
-   measured post-route area of item 1 and the comparison set of item 2.
+   measured routed cell area of item 1 (with the core area and utilization
+   published beside it) and the comparison set of item 2.
    Until then, the README Status block stays `not yet measured` and the
    goal statement in the README is a goal, not a claim.
 
 ## Alternatives considered
 
+- **Grading `core_area_um2` directly.** Rejected: measured to be the
+  requested floorplan snapped to the site grid, so the author of the
+  request would choose the number the claim rests on. Grading utilization
+  of a fixed core, or a shrink-to-fit procedure, would also work but adds
+  a tuning loop; the routed cell area needs neither.
 - **Claiming core-only area** (SERV alone, RAM excluded — what SERV's own
   2.1kGE does). Rejected as *the* claim: the block's whole point is the
   paid-for total, RAM included; core-only is still published as the

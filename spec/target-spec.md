@@ -37,7 +37,7 @@ meaningful), a verification method, and its decision record.
 | 9 | Interrupts | one timer-IRQ line into the core (`i_timer_irq`) + machine traps; UART/GPIO polled | none (`WITH_CSR=0`) | — | cocotb IRQ test; compliance `privilege` run | [0001](decisions/0001-core.md), [0004](decisions/0004-peripherals.md) |
 | 10 | Compliance | riscv-arch-test 3.10.0 @ `9bceaf5c02fa1131625bc6228b834e9e884c5801`, riscof/SAIL on simulation memory for I, Zifencei and applicable privilege tests, plus CSR tests | I + Zifencei for the CSR-disabled variant | ACT framework by a new record | archive ISA signatures and exclusions, separately verify both boots and execution on the 112 B firmware map | [0007](decisions/0007-compliance.md) |
 | 11 | Pin count & mux | 8 pins including VDD, GND and board-driven reset_n. UART TX shares flash COPI, RX selects boot mode | — | — | test asserted reset from unknown state, 256 ROSC edges to strap sample, loader/core release order and pin ownership | [0005](decisions/0005-pins.md) |
-| 12 | AREA | ≤0.10 mm² routed placement core of the full MCU including 256 B RAM | ≤0.15 mm² | — (0.05 mm² withdrawn, 0006) | grade `core_area_um2` from final P&R with clean DRC and matching LVS, report `die_area_um2` separately (0006) | [0006](decisions/0006-size-claim.md) |
+| 12 | AREA | ≤0.10 mm² routed cell area of the full MCU including 256 B RAM | ≤0.15 mm² | — (0.05 mm² withdrawn, 0006) | grade `core_area_um2 x utilization_pct / 100` (route stage) from final P&R with clean DRC and matching LVS; report `core_area_um2`, utilization and `die_area_um2` beside it (0006) | [0006](decisions/0006-size-claim.md) |
 
 ## Pin mux
 
