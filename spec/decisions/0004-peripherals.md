@@ -31,8 +31,13 @@ commit, record 0001):
 ## Decision
 
 1. **Timer: one 32-bit free-running up-counter** at the system clock, with
-   one 32-bit compare register whose match asserts the core's
-   `i_timer_irq`. No capture input, no prescaler, no second channel.
+   one 32-bit compare register. Sample `signed32(COUNT − COMPARE) ≥ 0`
+   each clock for `i_timer_irq`, using the low 32 bits of the difference.
+   Software schedules deadlines less than 2³¹ ticks ahead.
+   A write of a just-expired deadline asserts the IRQ on the next compare
+   evaluation. Writing a future deadline clears it on evaluation, including
+   across counter wrap. This follows the [pinned Servant timer](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/servant/servant_timer.v).
+   No capture input, no prescaler, no second channel.
    Software timing/auto-baud (below) reads the counter directly.
 2. **UART: one instance, 8N1, TX + RX**, programmable 16×-oversample-style
    receiver. DIVISOR holds system-clock cycles per serial bit. The RX level
@@ -44,9 +49,12 @@ commit, record 0001):
    drift) stays within a proposed ±2%. Retrain with a known pattern after
    clock-source or operating-point changes, between boot attempts and before
    that budget expires during runtime. Qualify rates using the actual SERV
-   polling loop, synchronized RX, worst sampling latency and 8N1 framing
-   over the specified interval. Until then there is no guaranteed baud rate
-   or PVT-wide accuracy. TX uses pin 5 when selected in PINMUX (0005).
+   polling loop and synchronized RX. Send back-to-back 8N1 frames, sweep
+   phase and drift, and run the timer ISR during reception. For each
+   qualified baud, report frame count and errors, longest service gap,
+   interrupt load and maximum interval before retraining. Until then there
+   is no guaranteed baud rate or PVT-wide accuracy. TX uses pin 5 when
+   selected in PINMUX (0005).
 3. **GPIO: 4 bits** (the post-boot flash pins of record 0005), per-pin
    output enable, output register, input register with a 2-FF synchronizer.
    Reset clears OE and OUT. Board use must follow the CS#/CIPO restrictions
@@ -61,7 +69,7 @@ commit, record 0001):
    | `0x4000_0004` | UART | `STATUS` | 3 | bit0 rx level (auto-baud), bit1 rx byte ready, bit2 tx ready (shift register idle — write `DATA` only when set) |
    | `0x4000_0008` | UART | `DIVISOR` | 16 | system-clock cycles per bit |
    | `0x4000_0100` | timer | `COUNT` | 32 | free-running, read-only |
-   | `0x4000_0104` | timer | `COMPARE` | 32 | match ⇒ `i_timer_irq` until next write |
+   | `0x4000_0104` | timer | `COMPARE` | 32 | deadline reached or just passed ⇒ `i_timer_irq` (signed modular comparison above) |
    | `0x4000_0200` | GPIO | `OUT` | 4 | |
    | `0x4000_0204` | GPIO | `OE` | 4 | 1 = output |
    | `0x4000_0208` | GPIO | `IN` | 4 | synchronized inputs |
@@ -114,6 +122,6 @@ commit, record 0001):
   feed the AREA row; no peripheral exists that is not in this record.
 - The register map above is frozen by ratification; changes are new
   decision records, so firmware written against it stays valid.
-- Exercise timer IRQ entry, compare-write acknowledgement and return, and
+- Exercise timer IRQ entry, a late compare write, rearming across wrap, return, and
   UART ready, divisor and framing in the peripheral bench. The MCU smoke
   firmware in record 0007 targets these registers and the RAM map of 0002.

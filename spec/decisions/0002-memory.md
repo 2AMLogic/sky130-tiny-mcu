@@ -92,6 +92,9 @@ carried as a dead row.
    On an enabled read, register the addressed byte. On writes and idle
    cycles, hold the last read byte. The adapter can stall partway through
    a word fetch for an RF write and still needs the previously read byte.
+   This read hold is deliberate. The upstream `serv_rf_ram.v` drives X
+   on a disabled read, and the `serving.v` SRAM instance omits its read
+   enable connection (pinned sources below).
    Test consecutive CSR instructions that stall a fetch, assert mutually
    exclusive read/write enables, and check for one array in synthesis. The
    boot mux owns the write port while the core is held in reset.

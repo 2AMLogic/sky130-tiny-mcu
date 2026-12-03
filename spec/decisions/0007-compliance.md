@@ -58,7 +58,10 @@ M-mode-only core does not implement.
 5. **Privilege-suite subsetting, declared up front**: envcfg tests that
    require S-mode/H-mode are outside an M-mode-only core; the recorded run
    reports them as not-applicable with the reason, rather than silently
-   skipping. `ecall`/`ebreak`/misaligned-trap tests apply and must pass
+   skipping. With `COMPRESSED=0`, also record
+   `misalign1-cjalr-01.S` and `misalign1-cjr-01.S` as inapplicable
+   because they require compressed jump instructions. The applicable
+   `ecall`/`ebreak`/misaligned-trap tests must pass
    (`WITH_CSR=1` gives machine traps; the fallback `WITH_CSR=0` build
    reduces the compliance target to `I` + `Zifencei`).
 6. **ISA harness memory.** Run each applicable ELF on the pinned SERV

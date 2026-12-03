@@ -31,7 +31,12 @@ selection, and an indicative minimal SERV core. The plain-flop mapping
 uses about 0.09172 mm² of the 0.10 mm² budget before peripherals, boot,
 clock distribution or placement whitespace. Even the latch subtotal is
 0.05841 mm², which is why the 0.05 mm² stretch was withdrawn. The
-full-MCU target remains unmeasured.
+full-MCU target remains unmeasured. At the maximum 100,000 µm² bbox,
+the three indicative subtotals alone require 91.72% occupancy for plain
+flops, 89.16% for enable flops and 58.41% for latches. Each omitted cell
+raises the required occupancy. The smoke counter demonstrates extraction
+only. Choosing a mapping that meets both row-12 limits requires routing
+the full MCU.
 
 ## Decision
 
@@ -127,38 +132,102 @@ full-MCU target remains unmeasured.
    layers. The P&R percentage in item 3 uses instance area over the
    placement core. [Area-efficiency convention, accessed 2026-12-03](https://github.com/2AMLogic/klayout-tools/blob/d901bc79596215e90d4f9a702bcc35cc4f38d5da/docs/design-evidence-tiers.md#area-efficiency-spec-convention-area-eff).
 
-   Set `gds` and `top` to the signed-off MCU stream and its top-cell name.
-   Record the JSON and the layout economy review of that stream. Row 13
-   requires all four numeric checks and a passing economy review.
-
-   **Filler does not count as occupancy.** The four checks measure drawn
-   geometry, and filler cells drawn in vacant placement sites satisfy
-   them without any logic being there. Two inverters in opposite corners
-   of a 20-row, 160-site region fail all four checks. The same placement
-   with every vacant site filled with `fill_{1,2,4,8}` passes all four on
-   an identical bbox. Therefore the economy review must also run the
-   empty-region and utilization checks on the effective placement with
-   spacers removed. It uses the same signed-off GDS and the same bbox
-   as the footprint source, and it removes only `sky130_fd_sc_hd__fill_*`
-   masters. Tap and endcap cells stay because the flow requires them.
-   `klt economy --cell-footprint` supplies the fill split by master. The
-   record must state the non-filler instance area divided by the bbox
-   area, the filler area and count, and the largest empty region
-   with fillers removed. The review rejects the layout when that
-   effective empty region exceeds the 10% limit or the effective
-   utilization falls below the 0.70 floor. Both limits are the item's own,
-   applied to the effective placement. A rejection is recorded as a miss
-   of row 13. The two-inverter fixture, with and without fillers, is the
-   regression case for this method: both variants must be rejected.
+   Use the repo's pinned `klt` and Python environment (klayout-tools
+   0.9.2, klayout 0.30.12). Set `gds` and `top` to the signed-off stream
+   and its top-cell name. Grade the original GDS first and keep its bbox,
+   including routing. Supply the HD LEF so instance area comes from each
+   master's abutment dimensions. The GDS bbox of `inv_1` includes well
+   overhang and gives 5.632 µm² for a 3.7536 µm² cell.
 
    ```sh
-   klt economy "$gds" --top "$top" --budget-um2 100000 \
-     --area-eff-min-utilization 0.70 --area-eff-require-bbox-tightness \
-     --area-eff-max-dead-margin-um 2.72 --area-eff-max-empty-region-fraction 0.10 \
-     --format json > economy.json &&
-   jq -e '.bbox_area_um2 > 0 and .budget.status == "pass"
-          and .area_eff.status == "pass"' economy.json
+   set -eu
+   lef="${PDK_ROOT:-$HOME/.ciel}/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"
+   out=$(mktemp -d)
+   klt economy "$gds" --top "$top" --cell-footprint --lef "$lef" \
+     --budget-um2 100000 --area-eff-min-utilization 0.70 \
+     --area-eff-require-bbox-tightness --area-eff-max-dead-margin-um 2.72 \
+     --area-eff-max-empty-region-fraction 0.10 --format json > "$out/economy.json"
    ```
+
+   **Grade the placement inside the original bbox.** For this flat HD
+   standard-cell flow, reconcile the GDS report's per-master instance
+   counts with the matching routed DEF COMPONENTS before accepting it.
+   Count each array member. Require a LEF footprint for every master.
+   Remove exactly the row-12 filler class, LEF `CLASS CORE SPACER`. At
+   the pinned revision this comprises `fill_{1,2,4,8}` and
+   `decap_{3,4,6,8,12}`. Keep taps, endcaps and antenna diodes.
+   [OpenROAD filler classification](https://github.com/The-OpenROAD-Project/OpenROAD/blob/6cb3f2b704604a8961573218e1c8adaae9fe9937/src/odb/src/db/dbMaster.cpp#L739).
+
+   In the same shell, make an analysis copy containing just the retained
+   placements. Top-level routing and power shapes could otherwise span
+   empty sites. KLT excludes the reserved annotation layer 994/0 from
+   drawn geometry. A box on that layer preserves all four original bbox
+   coordinates even when a removed spacer was the only cell on an edge.
+
+   ```sh
+   python - "$gds" "$top" "$lef" "$out/placement.gds" <<'PY'
+   import sys
+   import klayout.db as db
+
+   gds, name, lef, output = sys.argv[1:]
+   spacers = set()
+   with open(lef) as definitions:
+       for line in definitions:
+           fields = line.split()
+           if fields[:1] == ["MACRO"]:
+               master = fields[1]
+           elif fields == ["CLASS", "CORE", "SPACER", ";"]:
+               spacers.add(master)
+   if len(spacers) != 9:
+       sys.exit("Expected nine CORE SPACER masters in the pinned HD LEF")
+
+   layout = db.Layout()
+   layout.read(gds)
+   top = layout.cell(name)
+   bbox = top.bbox()
+   for layer in layout.layer_indexes():
+       top.shapes(layer).clear()
+   for inst in list(top.each_inst()):
+       if inst.cell.name in spacers:
+           inst.delete()
+   top.shapes(layout.layer(994, 0)).insert(bbox)
+   top.write(output)
+   PY
+   klt economy "$out/placement.gds" --top "$top" --cell-footprint --lef "$lef" \
+     --area-eff-max-empty-region-fraction 0.10 --format json > "$out/placement.json"
+   jq -es '
+     .[0] as $g | .[1] as $p
+     | select($g.bbox_area_um2 > 0 and $g.bbox_um == $p.bbox_um)
+     | select(all(.[]; all(.cell_footprint.masters[]; .source == "lef")))
+     | ($p.cell_footprint.total_footprint_um2 / $g.bbox_area_um2) as $occupancy
+     | {bbox_um2: $g.bbox_area_um2, non_filler_um2: $p.cell_footprint.total_footprint_um2,
+        spacer_count: ($g.cell_footprint.instance_count - $p.cell_footprint.instance_count),
+        spacer_um2: ($g.cell_footprint.total_footprint_um2 - $p.cell_footprint.total_footprint_um2),
+        occupancy: $occupancy,
+        largest_empty_fraction: $p.area_eff.checks.largest_empty_region_fraction.actual_fraction,
+        footprint_budget: $g.budget.status,
+        area_eff_pass: ($g.area_eff.status == "pass" and $occupancy >= 0.70
+                        and $p.area_eff.status == "pass")}
+   ' "$out/economy.json" "$out/placement.json" > "$out/grade.json"
+   cat "$out/grade.json"
+   jq -e '.footprint_budget == "pass" and .area_eff_pass' "$out/grade.json"
+   ```
+
+   Archive both reports, the placement view and the grade with the layout
+   economy review. Row 13 requires the four original checks, effective
+   occupancy ≥0.70, largest effective empty region ≤10% of the original
+   bbox, and a passing review. The proposed placement budget allows at
+   most 30% of the padless footprint outside non-spacer abutment areas,
+   or 30,000 µm² at the maximum footprint. Its 70% complement is graded
+   on LEF area. The original drawn-utilization gate uses KLT's separate
+   digital-layout convention. Exercise the procedure on 20 rows of 160
+   HD sites (4,060.0224 µm² drawn bbox) with the pinned GDS masters.
+
+   | Placement | What the original checks see | What must reject it |
+   |---|---|---|
+   | Two `inv_1` in opposite corners, first bare, then with vacant sites filled | Bare fails margins, utilization and largest empty region. Tightness passes at 1.0. Filled passes all four. | Both have just 7.5072 µm² of non-filler cells (0.18%) and a 99.74% effective empty region. |
+   | Alternate one `inv_1` and one `fill_2` every five sites, reversing order on alternate rows | All four pass. Summing inverter GDS bboxes would give 88.78% occupancy. | 640 × 3.7536 / 4,060.0224 = 59.17%, below 70%. |
+   | Place 40 `inv_1` at the left of every row and one at the far top-right. Pack the remaining sites with HD decaps. | All four pass. Counting the decaps as occupied leaves a largest empty region of 0.0072%. | The 801 inverters occupy 74.05%, but removing the decaps exposes a 24.85% empty region, above 10%. |
 
 ## Alternatives considered
 
