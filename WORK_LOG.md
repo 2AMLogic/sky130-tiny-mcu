@@ -7,7 +7,12 @@ Older months rotate into `work_log/` (see the `## Archives` index).
 
 _None yet._
 
-## Log
+## Entries
+
+### 2026-11-30
+
+- **PR #55**: test: stage test-setup-env's subject copy; drop the live .venv stash
+- **Issue #54** (closed): Simplify scripts/tests/test-setup-env.sh: stage subject in $work and drop live .venv stash + dead branches
 
 ### 2026-11-25
 
