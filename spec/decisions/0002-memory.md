@@ -32,9 +32,7 @@ https://github.com/google/skywater-pdk via open_pdks.
 | SRAM macro inventory complete | the four rows above are the complete LEF listing of `libs.ref/sky130_sram_macros/lef/` — no fifth macro, none unlisted | directory listing, 2026-11-19 |
 | No ROM macro | `libs.ref/` contains `sky130_fd_io`, `sky130_fd_pr`, `sky130_fd_sc_hd`, `sky130_fd_sc_hvl`, `sky130_ml_xx_hd`, `sky130_sram_macros`; none is a ROM (also feeds record 0003) | directory listing, 2026-11-19 |
 
-Area arithmetic from the cell areas above (raw cell area; routing and
-utilization overhead come on top and are measured by the flow, never
-assumed):
+The storage-only costs below exclude read and write logic.
 
 | Configuration | Bits | Raw cell area, flops (dfxtp_1) | Raw cell area, latches (dlxtp_1) |
 |---|---|---|---|
@@ -44,20 +42,41 @@ assumed):
 | 512 B | 4,096 | 0.082 mm² | 0.062 mm² |
 | 1 KB (draft stretch) | 8,192 | **0.164 mm²** | 0.123 mm² |
 
-Storage bits are not the whole array. Reading a flop or latch array needs
-a read-select tree. At one `mux4_1` (26.2752 µm², `tt_025C_1v80` liberty,
-read 2026-11-30) per three bits of the 2,048:1 tree, or ≈ 683 cells for
-256 B, the tree costs ≈ 0.0180 mm². Write-enable gating, decode, bus
-registering and the 8-bit read register come on top. Raw array plus
-read tree, before the core, is therefore:
+**Read and write paths for 256 × 8.** The read port selects one byte.
+Each of its eight 256:1 bit selectors takes 64 + 16 + 4 + 1 four-input
+muxes, for 680 `mux4_1` cells in total. On a byte write, the other 255 bytes must retain their values.
+With plain D flops, 2,048 feedback muxes add 23,062 µm² just for this
+write selection. An enable flop integrates that choice. A latch holds
+its value when its byte enable is inactive. The three mappings below are alternatives.
 
-| Configuration | Flops + read tree | Latches + read tree | With core (≈ 0.0079 mm², 0006) |
-|---|---|---|---|
-| **256 B (target)** | ≈ 0.059 mm² | ≈ 0.049 mm² | ≈ 0.067 mm² flops, ≈ 0.057 mm² latches |
-| 512 B | ≈ 0.118 mm² | ≈ 0.097 mm² | ≈ 0.126 mm² flops, ≈ 0.105 mm² latches |
+| Term | Example mapping | Area (µm²) |
+|---|---|---:|
+| Read select | 680 × `mux4_1` (26.2752) | 17,867 |
+| Byte write enables | 8 address inverters (3.7536), 32 × `and4_1` (8.7584) to predecode both nibbles, 256 × `and3_1` (6.2560) to combine high, low and write strobe | 1,912 |
+| Plain flops with write select | 2,048 × (`dfxtp_1` at 20.0192 + `mux2_1` at 11.2608) | 64,061 |
+| Enable flops | 2,048 × `edfxtp_1` (30.0288) | 61,499 |
+| Latches | 2,048 × `dlxtp_1` (15.0144), one shared enable per byte | 30,749 |
 
-These are raw-cell sums, not measurements. Placement utilization, routing,
-decode, boot FSM, peripherals and the clock ring still add area.
+Cell areas come from the TT Liberty file at the open_pdks pin above,
+rechecked 2026-12-03. The decode counts describe one implementation.
+Synthesis may factor the logic differently. The latch estimate assumes a
+stable address and data during the write phase. Clock-phase generation,
+enable buffering and verification of glitch-free latch writes are extra.
+
+| 256 B mapping | Storage, read select and write path | Plus indicative 7,883 µm² SERV core (0006) | Remaining from 100,000 µm² |
+|---|---:|---:|---:|
+| Plain flops + hold muxes | 83,840 µm² | 91,723 µm² | 8,277 µm² |
+| Enable flops | 81,278 µm² | 89,161 µm² | 10,839 µm² |
+| Latches | 50,528 µm² | 58,411 µm² | 41,589 µm² |
+
+The remainder must cover the difference between minimal SERV and the
+configured core, the RF/bus adapter, read register, boot logic, timer,
+UART, GPIO, reset, oscillator and inserted cells. Whitespace and routed
+geometry also consume footprint. Only a signed-off layout can establish
+whether the full MCU fits. For the dropped 512 B latch proposal, eight
+512:1 read selectors take 1,360 four-input muxes and eight two-input
+muxes. Storage, read select and minimal SERV already total 0.1052 mm²
+before write decode or peripherals.
 
 The AREA row budget is ≤ 0.10 mm² (draft row, kept). A 1 KB flop array alone
 is 0.164 mm² of raw cells — more than the whole budget — so the draft's
@@ -99,7 +118,7 @@ carried as a dead row.
    measured layout. A 128 B array is 16 B short of the RF alone.
 4. **Capacity stretch: withdrawn.** The draft's 512 B latch build is
    dropped. Its raw cells plus read tree and the core already total
-   ≈ 0.105 mm² (table above), above the 0.10 mm² target before any
+   ≈ 0.105 mm² (Context), above the 0.10 mm² target before any
    routing, so it fails the arithmetic this record used to drop the 1 KB
    stretch. A larger array needs a new record with a measurement.
 

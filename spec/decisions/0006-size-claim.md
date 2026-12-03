@@ -6,7 +6,7 @@
 - **Supersedes**: the README draft row "AREA: ≤ 0.10 mm² core, RAM included
   / Stretch: ≤ 0.05 mm²" in its method-free form.
 - **Superseded by**: none.
-- **Spec rows**: `spec/target-spec.md` row 12 (AREA).
+- **Spec rows**: `spec/target-spec.md` rows 3 (supply), 12 (AREA) and 13 (Area-Eff).
 
 ## Context
 
@@ -26,92 +26,112 @@ Reference points, all read **2026-11-19**:
 | Signoff corners shipped by the PDK | at least `tt_025C_1v80`, `ss_100C_1v60`, `ff_n40C_1v95` liberty files | `libs.ref/sky130_fd_sc_hd/lib/` listing, PDK commit `c6d73a35…` (record 0002) |
 | Sibling SoC budget for contrast | 3.8 mm² core budget, 16 KB SRAM | sky130-riscv-soc `spec/soc.md`, read 2026-11-19 |
 
-Using the raw cell areas of record 0002, the indicative core estimate is
-≈ 0.008 mm². The 256 B array costs ≈ 0.0410 mm² in flops or ≈ 0.03075 mm²
-in latches, including the 144 B RF, plus ≈ 0.0180 mm² of read-select tree
-(record 0002). Raw array, read tree and core total ≈ 0.067 mm² in flops
-and ≈ 0.057 mm² in latches. Decode, write gating, reset logic, boot FSM,
-peripherals, clock ring, placement and routing still have to fit. The
-0.05 mm² stretch is already exceeded by the raw sum with latches, so it is
-**withdrawn**: it fails the arithmetic this record uses to drop other
-stretches. A smaller claim needs a new record with a measurement.
+The 256 B estimates in record 0002 include byte decode, read and write
+selection, and an indicative minimal SERV core. The plain-flop mapping
+uses about 0.09172 mm² of the 0.10 mm² budget before peripherals, boot,
+clock distribution or placement whitespace. Even the latch subtotal is
+0.05841 mm², which is why the 0.05 mm² stretch was withdrawn. The
+full-MCU target remains unmeasured.
 
 ## Decision
 
-1. **AREA grades the routed cell area of the full MCU, not the requested
-   floorplan.** In the final `klt place-and-route` report, `core_area_um2`
-   is the request snapped to the site grid and is identical at the
-   floorplan, place, CTS and route stages (measured on the committed smoke
-   report, below): it is chosen by whoever writes the request, so it is
-   **not** graded. The graded figure is the routed instance area,
-   `cell_area_um2 = core_area_um2 x utilization_pct / 100`, taking
-   `utilization_pct` from the `route` stage entry of the same report. It is
-   determined by the design (SERV, RAM, clock ring, boot logic,
-   peripherals, plus the timing-repair and clock-tree cells the flow
-   inserted) and cannot be changed by requesting a larger or smaller core.
-   Always publish `core_area_um2`, `utilization_pct` and `die_area_um2`
-   beside it, and archive the final request. Require a clean DRC and
-   matching LVS for the same routed layout. Also record the bounding box of
-   the routed GDS top cell as the extent of drawn geometry; pins and
-   routing can extend beyond the placement core.
-2. **The comparison set** a size claim must name:
-   - **SERV minimal config synthesized in *this* repo's flow on sky130** —
-     the apples-to-apples anchor, from the same pinned tree, synthesized
-     and routed by the same commands. Extract `cell_area_um2` by the same
-     rule in item 1 and publish it beside the MCU figure, so both are
-     design-determined sizes and not two chosen floorplans.
-     (SERV's own 2.1kGE figure is quoted only as *their* number, with its
-     "excluding register file" caveat attached.)
-   - **Commercial 8-pin MCUs, published-die-area only** (e.g. the
-     r/nicechips parts in the README), each cited to its datasheet. Use
-     `die_area_um2` is an echo of the requested die box and measures nothing
-     about the design, so it is not compared against a measured commercial
-     figure. Compare `cell_area_um2` and the GDS top-cell bounding box
-     (item 1) with the published die area, and disclose that the MCU figure
-     is padless and whether the commercial part's die includes pads, where
-     known.
-3. **Extract and grade the area.** From the repo root, the following
-   commands use the [committed smoke report](../../verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/place-and-route.json)
-   as a worked example. For the MCU or SERV, set `report` to that build's
-   archived final report. The first command prints the request-derived
-   footprints and the graded routed cell area in µm². The second exits
-   successfully only when the routed cell area meets the selected limit.
-   Use 100000 µm² for target, 150000 for fallback (the withdrawn stretch
-   has no limit) (1 mm² = 1,000,000 µm²).
+1. **Measure the full, padless MCU, including the 256 B shared RAM.**
+   Grade both the routed instance area and the area of the final GDS
+   top-cell bounding box. The first accounts for the cells that the design
+   and flow require. The second includes their spacing, clock and signal
+   routing, power grid and pin extents. Use the same DRC-clean,
+   LVS-matched layout for both. Report the requested die and snapped core
+   alongside them so the reader can reconstruct the floorplan.
+2. **Compare like quantities.** Route minimal SERV from the pinned tree
+   in the same flow and report both measurements beside the full MCU.
+   Preserve the exclusion of the RF on the upstream 2.1 kGE estimate.
+   For commercial 8-pin MCUs, require a primary source for measured die
+   dimensions. Compare against our padless GDS footprint, label the pad
+   and memory content on both sides and disclose the external flash and
+   board reset source. A package outline or the requested die box cannot
+   supply a missing die measurement.
+3. **Extract routed cell area.** The final P&R report supplies the
+   snapped core area and the route-stage utilization percentage. From the
+   repo root, this example grades the [committed smoke counter](../../verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/place-and-route.json).
+   For the MCU and SERV, set `report` to each build's final report.
 
    ```sh
    report=verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/place-and-route.json
-   jq '(.stages[] | select(.name == "route")) as $r
-     | {core_area_um2, die_area_um2, utilization_pct: $r.utilization_pct,
-        cell_area_um2: (.core_area_um2 * $r.utilization_pct / 100)}' "$report"
-   jq -e --argjson limit_um2 100000 '
+   jq -e '
      select(.status == "ok" and .stage_reached == "route")
-     | (.stages[] | select(.name == "route")) as $r
-     | (.core_area_um2 * $r.utilization_pct / 100)
-     | numbers | . > 0 and . <= $limit_um2
+     | [.stages[] | select(.name == "route")] as $route
+     | select(($route | length) == 1)
+     | ($route[0].utilization_pct | numbers) as $u
+     | (.core_area_um2 | numbers) as $core
+     | {core_area_um2: $core, die_area_um2, utilization_pct: $u,
+        cell_area_um2: ($core * $u / 100)}
+     | select(.utilization_pct > 0 and .utilization_pct <= 100
+              and .cell_area_um2 > 0 and .cell_area_um2 <= 100000)
    ' "$report"
    ```
 
-   The smoke counter reports 1506.44 µm² of core (identical at floorplan,
-   place, CTS and route), 3600 µm² of die (an exact echo of the requested
-   `die_area_um`) and 22.3422 % utilization at route, so its graded
-   `cell_area_um2` is ≈ 336.6 µm² — about 22 % of the core figure.
-   Its clock pin at x = 0.4 µm lies outside the [requested core](../../flow/smoke/par.json),
-   whose left edge is at 10 µm. These figures demonstrate the extraction
-   method. For a design claim, archive the build configuration, flow
-   requests and commands, tool/PDK pins, routed report, GDS and signoff
-   report paths so the measurement can be reproduced from a clean checkout.
-4. **AREA row targets** (limits unchanged from the draft, now bound to the
-   design-determined figure of item 1): target ≤ **0.10 mm²** routed cell
-   area for the full MCU; fallback ≤ **0.15 mm²** for the full target MCU. There is no stretch row: the former ≤ 0.05 mm² stretch is withdrawn (Context).
-   Report the external boot flash and board reset source alongside any
-   system comparison.
-5. **Claim language rule**: the words "smallest", "world's smallest", or
-   any comparative size claim appear in this repo only together with the
-   measured routed cell area of item 1 (with the core area and utilization
-   published beside it) and the comparison set of item 2.
-   Until then, the README Status block stays `not yet measured` and the
-   goal statement in the README is a goal, not a claim.
+   On that counter, 1506.44 µm² × 22.3422% gives 336.57 µm² of routed
+   cells. Its 3600 µm² requested die is a separate quantity. This example
+   verifies extraction only. Archive each design's final requests,
+   reports, tool and PDK versions, routed GDS and signoff evidence.
+4. **Apply the 0.10 mm² target to both area measurements.** The original
+   draft sets a physical area budget. A sparse placement can meet a cell
+   budget and exceed that footprint. Test the drawn bbox with the
+   command below. The former 0.15 mm² fallback had no derivation from a
+   mapped design or comparable layout and is withdrawn. The row-5 latch
+   fallback must meet the same limits, capacity and interface and pass
+   latch timing. Record a miss at its measured value. Changing the budget
+   requires a new decision record.
+5. **Publish comparative claims only with evidence.** Publish the routed
+   cell area, measured padless footprint, Area-Eff result and comparison
+   set together. Until then the README status stays `not yet measured`.
+6. **PDK and timing corners.** Use sky130A, `sky130_fd_sc_hd`, open_pdks
+   `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` for MCU and reference
+   builds, as pinned by [setup-env.sh](../../scripts/setup-env.sh).
+   Use `tt_025C_1v80` for the area arithmetic. Its Liberty SHA-256 is
+   `8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135`
+   at both this pin and the earlier budget source in 0002, checked
+   2026-12-03. Record the revision and Liberty names with each run.
+   A PDK revision change requires a new decision and re-verification.
+   [Flow PDK revision](https://github.com/fossi-foundation/open-pdks/commit/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7)
+   · [Original budget release](https://github.com/chipfoundry/volare/releases/tag/sky130-c6d73a35f524070e85faff4a6a9eef49553ebc2b).
+
+   Run post-route setup, hold and pulse-width checks at every distinct
+   characterized HD Liberty point within the internal qualification
+   envelope (−40 to 100 °C, 1.60 to 1.95 V). The pinned filenames under
+   `libs.ref/sky130_fd_sc_hd/lib/` use the prefix `sky130_fd_sc_hd__`
+   and suffix `.lib`. The ten required timing views are:
+
+   | Process | Corner names |
+   |---|---|
+   | TT | `tt_025C_1v80`, `tt_100C_1v80` |
+   | SS | `ss_n40C_1v60`, `ss_n40C_1v76`, `ss_100C_1v60` |
+   | FF | `ff_n40C_1v65`, `ff_n40C_1v76`, `ff_n40C_1v95`, `ff_100C_1v65`, `ff_100C_1v95` |
+
+   Use the ring characterization and clock uncertainty in 0005 for each
+   view. Check the latch build's enable and data timing if selected.
+   Qualify board I/O and SPI boot separately over 1.65–1.95 V (0003).
+7. **Grade layout efficiency on the final GDS.** Follow the digital
+   standard-cell floor of 0.70 for drawn utilization. Require tightness
+   1.0. Budget one HD row height (2.72 µm) for a dead margin on any
+   edge, and at most one third of the allowed 30% whitespace (10% of
+   the bbox) for any single empty region. These last two limits are
+   proposed for this MCU. The GDS utilization uses drawn geometry across
+   layers. The P&R percentage in item 3 uses instance area over the
+   placement core. [Area-efficiency convention, accessed 2026-12-03](https://github.com/2AMLogic/klayout-tools/blob/d901bc79596215e90d4f9a702bcc35cc4f38d5da/docs/design-evidence-tiers.md#area-efficiency-spec-convention-area-eff).
+
+   Set `gds` and `top` to the signed-off MCU stream and its top-cell name.
+   Record the JSON and the layout economy review of that stream. Row 13
+   requires all four numeric checks and a passing economy review.
+
+   ```sh
+   klt economy "$gds" --top "$top" --budget-um2 100000 \
+     --area-eff-min-utilization 0.70 --area-eff-require-bbox-tightness \
+     --area-eff-max-dead-margin-um 2.72 --area-eff-max-empty-region-fraction 0.10 \
+     --format json > economy.json &&
+   jq -e '.bbox_area_um2 > 0 and .budget.status == "pass"
+          and .area_eff.status == "pass"' economy.json
+   ```
 
 ## Alternatives considered
 
