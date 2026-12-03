@@ -49,8 +49,14 @@ commit, record 0001):
    drift) stays within a proposed ±2%. Retrain with a known pattern after
    clock-source or operating-point changes, between boot attempts and before
    that budget expires during runtime. Qualify rates using the actual SERV
-   polling loop and synchronized RX. Send back-to-back 8N1 frames, sweep
-   phase and drift, and run the timer ISR during reception. For each
+   polling loop and synchronized RX. Run the linked image in record 0007,
+   with the divisor set for the test rate. Send distinct back-to-back 8N1
+   bytes and sweep frame phase relative to both the clock and timer IRQ,
+   including drift to each end of the combined ±2% budget. Trace each
+   frame completion and acknowledged DATA read. Compare the longest read
+   gap with the shortest transmitted frame (ten bit periods), and verify
+   each byte is consumed in order by the next frame completion, including
+   a read coincident with that completion. For each
    qualified baud, report frame count and errors, longest service gap,
    interrupt load and maximum interval before retraining. Until then there
    is no guaranteed baud rate or PVT-wide accuracy. TX uses pin 5 when

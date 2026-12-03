@@ -122,9 +122,57 @@ poll:
 Assemble with `riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o contact.o contact.S`
 and link with `riscv64-unknown-elf-ld -m elf32lriscv -Ttext=0 -e _start -Map=contact.map -o contact.elf contact.o`.
 The linked text occupies 36 B at zero, worst-case stack use is 0 B, and
-76 B remain. This establishes capacity for this loop. Its input-service
-latency still requires a trace on the configured MCU. The timer-ISR and
-sustained-UART workload in 0004 needs its own linked image and timing result.
+76 B remain. To measure worst-case contact latency, sweep the GPIO0 input
+edge across the polling loop and clock phase after flash handoff. Trace
+the time from that edge to the corresponding GPIO3 transition across the
+claimed operating range. That result awaits MCU integration.
+
+### UART polling with the timer interrupt enabled
+
+The [UART/timer example](../examples/uart-timer.S) sets a fixed RX divisor,
+installs a direct-mode timer handler and enables machine timer interrupts
+on the `WITH_CSR=1` build. The poll loop consumes each ready byte and
+updates a count and sum. The handler reads COUNT, writes COUNT + 8192 to
+COMPARE (modulo 2³²) and executes `mret`. The 256 clocks per bit and
+8192-tick rearm delay are inputs for the service-time test in record 0004.
+The image assumes a known input bit period and omits auto-baud training.
+
+Build from the repository root. The linker script bounds all firmware
+sections to addresses `0x00–0x6f`. The loader takes the flat binary.
+
+```sh
+out=$(mktemp -d)
+riscv64-unknown-elf-as -march=rv32i_zicsr -mabi=ilp32 \
+  -o "$out/uart.o" spec/examples/uart-timer.S
+riscv64-unknown-elf-ld -m elf32lriscv --no-relax -T spec/examples/uart-timer.ld \
+  -Map="$out/uart.map" -o "$out/uart.elf" "$out/uart.o"
+riscv64-unknown-elf-objdump -d "$out/uart.elf"
+riscv64-unknown-elf-size "$out/uart.elf"
+riscv64-unknown-elf-objcopy -O binary --gap-fill=0 --pad-to=0x70 \
+  "$out/uart.elf" "$out/uart.bin"
+wc -c "$out/uart.bin"
+sha256sum "$out/uart.bin"
+```
+
+GNU Binutils 2.47.20260726 produced the following layout on 2026-12-03.
+
+| Linked range (inclusive) | Contents | Bytes |
+|---|---|---:|
+| `0x00–0x3b` | Reset entry and setup | 60 |
+| `0x3c–0x5b` | RX polling loop | 32 |
+| `0x5c–0x6b` | Timer handler | 16 |
+| `0x6c–0x6f` | Zero padding in the loader image | 4 |
+
+The ELF has 108 B of text and zero bytes of read-only data, writable data
+or BSS. Worst-case software stack use is **0 B**, including an interrupt
+at any point in the poll loop. Neither path calls a function or accesses
+`sp`. The handler uses `t4` as its only writable GPR and its only store
+rearms COMPARE.
+SERV holds the return PC in `mepc` in the private RF region (0002).
+The 112 B image has SHA-256
+`9061855243db426c3e75ea61a3349cabe33c195cf6dcee1722c126ce3ed9eafd`.
+The link establishes capacity. Error-free baud, service time and the
+retraining interval still require the integrated UART and timer.
 
 ## Alternatives considered
 
