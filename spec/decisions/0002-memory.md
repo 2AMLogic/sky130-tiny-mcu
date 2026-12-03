@@ -37,8 +37,8 @@ The storage-only costs below exclude read and write logic.
 | Configuration | Bits | Raw cell area, flops (dfxtp_1) | Raw cell area, latches (dlxtp_1) |
 |---|---|---|---|
 | RF within target array (32 GPR + 4 CSR slots, 32 bits each) | 1,152 | 0.0231 mm² | 0.0173 mm² |
-| 128 B (too small for the RF) | 1,024 | 0.021 mm² | 0.015 mm² |
-| **256 B (target)** | 2,048 | **0.041 mm²** | 0.031 mm² |
+| 128 B (too small for RF plus firmware) | 1,024 | 0.021 mm² | 0.015 mm² |
+| **256 B (target)** | 2,048 | 0.041 mm² | **0.031 mm²** |
 | 512 B | 4,096 | 0.082 mm² | 0.062 mm² |
 | 1 KB (draft stretch) | 8,192 | **0.164 mm²** | 0.123 mm² |
 
@@ -85,47 +85,59 @@ carried as a dead row.
 
 ## Decision
 
-1. **One 256 × 8 single-port flop array.** Configure upstream `servile`
-   with `width=1`, `rf_width=8`, `with_csr=1`, `reset_pc=0`.
+1. **One 256 × 8 single-port latch array.** Configure upstream `servile`
+   with `width=1`, `rf_width=8` and `reset_pc=0`. Select `with_csr=1`
+   for the target and `with_csr=0` for the ISA fallback.
    It exposes the RF port of `serv_rf_ram_if` and the arbitrated instruction/data
-   bus. Connect both to `servile_rf_mem_if` with `depth=256`, `rf_regs=36`.
+   bus. Connect both to `servile_rf_mem_if` with `depth=256` and set
+   `rf_regs` to the Servile register count (36 with CSRs, 32 without).
    On an enabled read, register the addressed byte. On writes and idle
    cycles, hold the last read byte. The adapter can stall partway through
    a word fetch for an RF write and still needs the previously read byte.
    This read hold is deliberate. The upstream `serv_rf_ram.v` drives X
    on a disabled read, and the `serving.v` SRAM instance omits its read
    enable connection (pinned sources below).
-   Test consecutive CSR instructions that stall a fetch, assert mutually
+   With CSRs enabled, test consecutive CSR instructions that stall a fetch.
+   In both configurations, stall a bus access with a GPR write, assert mutually
    exclusive read/write enables, and check for one array in synthesis. The
    boot mux owns the write port while the core is held in reset.
-2. **Physical address allocation.** The RF has 32 GPR slots (including x0)
-   plus four CSR storage slots. At four bytes each it occupies 144 B.
-   The adapter complements the zero-extended RF byte index. With eight
-   address bits, indices 0 through 143 map from `0xFF` down to `0x70`.
-   A CPU word access uses its ordinary little-endian byte addresses.
+2. **Physical address allocation.** Servile sets `regs = 32 + 4 × with_csr`.
+   Each register occupies four bytes, including the slot for x0. The adapter
+   zero-extends the RF byte index to eight bits and complements it. With CSRs,
+   indices 0–143 map from `0xFF` down to `0x70`. Without CSRs, indices
+   0–127 map from `0xFF` down to `0x80`. CPU bus addresses are little-endian.
 
-   | Region | First byte | Last byte | Use |
-   |---|---|---|---|
-   | Firmware | `0x00` | `0x6F` | 112 B for instructions, constants, data, BSS and downward-growing stack together. Entry at 0. Initial stack top may be 0x70 (exclusive). |
-   | Private RF | `0x70` | `0xFF` | 144 B accessible on the RF port. Boot writes and CPU bus accesses are excluded. |
-   | Peripherals | `0x4000_0000` | `0x4000_0FFF` | Word-aligned registers in record 0004. |
+   | Physical bytes | `WITH_CSR=1` | `WITH_CSR=0` |
+   |---|---|---|
+   | `0x00–0x6F` | 112 B firmware | Same 112 B firmware window |
+   | `0x70–0x7F` | Four private CSR slots | Reserved. No RF index reaches these bytes. |
+   | `0x80–0xFF` | 32 private GPR slots | Same 32 slots |
 
-   The MCU wrapper decodes the full bus address before truncating it for the
-   adapter. A bus access outside firmware or an implemented register is
-   acknowledged, reads zero and discards writes. This prevents an alias of
-   the RF or low RAM. The linker must fit the whole firmware working set.
-   Reset sets the PC to 0. Firmware initializes registers and trap state
-   before use. The RF need not be cleared by the loader, and x0 reads zero.
-3. **Fallback implementation.** A 256 B latch array keeps the same RF,
-   image and software map. Use it only with verified latch timing and a
-   measured layout. A 128 B array is 16 B short of the RF alone.
+   Code, constants, data, BSS and stack must fit together in that window.
+   The initial stack top may be 0x70 (exclusive) in both builds. The
+   loaders write only the firmware window. The wrapper decodes the full
+   CPU address before passing it to the adapter. CPU accesses outside that
+   window and the implemented peripherals in `0x4000_0000–0x4000_0FFF`
+   acknowledge with zero on reads and discard writes. In both builds, test
+   the last firmware byte, accesses at `0x70`, `0x7F`, `0x80` and `0xFF`,
+   and high-address aliases. Check that protected accesses cannot enable a
+   RAM write or alter RF state. Reset starts the PC at zero. Firmware
+   initializes the registers it uses and, with CSRs enabled, its trap state.
+   The loader need not clear the RF. Reads of x0 return zero.
+3. **Mapping choice.** The latch subtotal leaves about 41,589 µm² for the
+   omitted logic and placement, versus 8,277–10,839 µm² with flops. Use
+   latches as the target on that evidence. Verify glitch-free byte enables
+   and address/data setup and hold through latch closure at each corner.
+   A flop implementation is a fallback only if the same capacity, port
+   timing, software map and both measured area limits hold. A 128 B array
+   leaves no firmware space even in the 32-slot configuration.
 4. **Capacity stretch: withdrawn.** The draft's 512 B latch build is
    dropped. Its raw cells plus read tree and the core already total
    ≈ 0.105 mm² (Context), above the 0.10 mm² target before any
    routing, so it fails the arithmetic this record used to drop the 1 KB
    stretch. A larger array needs a new record with a measurement.
 
-The sizing and translation follow the pinned RTL, read 2026-11-25.
+The sizing and translation follow the pinned RTL, checked in both configurations on 2026-12-03.
 [Servile parameters](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/servile/servile.v),
 [RF size](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/rtl/serv_rf_ram.v),
 [byte-address arbitration](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/servile/servile_rf_mem_if.v),
@@ -139,9 +151,6 @@ The sizing and translation follow the pinned RTL, read 2026-11-25.
   budget — and it is 4× the target capacity. The sibling repo's
   macro-based SoC can afford this because its budget is 3.8 mm²; this
   block's is 0.10 mm².
-- **Latch array at 256 B as the target.** Rejected for the target row, kept
-  as the fallback. The dlxtp_1 saves about 25%
-  of raw storage area. Its transparent phase needs timing verification.
 - **Split RF (own array) + 256 B main RAM.** Rejected: adds ≈ 0.0231 mm² of
   storage flops to gain 144 B of firmware capacity. The shared adapter
   allows one physical array to serve both ports within the area budget.

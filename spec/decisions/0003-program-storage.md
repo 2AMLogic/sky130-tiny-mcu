@@ -62,6 +62,27 @@ setup/hold at the fastest boot clock. Qualify the pin-6 output enable
 under the handoff rule in [0005](0005-pins.md). Archive the selected pad models,
 board loads and worst-case margins at integration signoff. [W25Q16JW Rev H, §§9.5–9.6, read 2026-12-03](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf#page=61)
 
+For a passive CS# deselect, budget the pull-up tolerance and total capacitance.
+A first-order 10–90% rise takes `ln(9) × R × C`. At 30 pF, a rise of
+5 ns corresponds to about 75.9 Ω. Check loaded MCU VOL at the resulting
+sink current. An enclosing design using active deselection must also qualify
+the reset path if it releases a low CS# to the pull-up. Record the actual
+resistance, pad drive and net capacitance for each transition.
+
+### When the flash can accept a command
+
+An MCU-only reset with flash VCC continuously in its operating range preserves
+the flash state. After reset release and strap sampling, poll BUSY as below.
+If flash VCC falls below 1.65 V, the board must hold the MCU in reset, keep
+CS# tracking flash VCC during the ramps, and provide a qualifying power
+cycle before restarting. At the flash pins, hold VCC below 0.8 V
+(`VPWD`) for at least 100 µs (`tPWD`) **before** power-up, then wait at
+least 20 µs (`tVSL`) after VCC reaches 1.65 V and stays valid before
+asserting CS#. After a partial dip, keep reset asserted until the board
+completes this sequence, even if VCC has already returned to 1.8 V.
+The supervisor owns this timing before the MCU samples the strap.
+[Winbond W25Q16JW Rev H, §9.3 and Figs. 58a–c, read 2026-12-03](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf#page=58)
+
 ### Boot sequence
 
 1. **SPI copy.** A high RX at strap sample (0005) selects SPI mode 0.
@@ -76,15 +97,16 @@ board loads and worst-case margins at integration signoff. [W25Q16JW Rev H, §§
    contents and zero padding to 112 bytes. There is no header. At the
    fastest qualified ring speed, the SPI divider must meet the part's
    50 MHz READ limit and all setup, hold and output-valid times including
-   board delay. The board's reset timing covers the 20 µs minimum from
-   flash VCC(min) to first CS# assertion (record 0005).
+   board delay.
 2. **Handoff on either path.** The loader owns RAM exclusively through
    the edge that writes byte 111 at `0x6F`. Keep SERV reset, RF writes
    disabled and instruction requests gated through that edge. Deselect
    flash, set SCLK low and leave CIPO an input. On a subsequent ROSC edge
    transfer RAM to the CPU and release its reset. The first instruction
    fetch is a little-endian word at `RESET_PC=0`. There are no writes to
-   the RF region during loading. GPIO starts in the safe state in 0005.
+   reserved or RF bytes. Both CSR configurations use the same 112-byte
+   transfer on each loader and the same linker limit (0002). GPIO starts
+   in the safe state in 0005.
    An interrupted load restarts at byte zero on reset.
 3. **UART fallback.** A low RX at strap sample selects the hardware loader.
    Keep CS# high throughout. The host holds RX low through strap sample
@@ -140,3 +162,6 @@ board loads and worst-case margins at integration signoff. [W25Q16JW Rev H, §§
    read transaction, compare all 112 RAM writes with the image and assert
    that SERV stays in reset through the last write at `0x6F`. Observe
    the first fetch at zero on a later edge and the firmware's expected result.
+- Repeat SPI boot after a qualifying power cycle. Model the 0.7 V, 50 µs
+  partial dip and recovery case from 0005 with flash status unspecified.
+  Check that even `05h` is withheld until the board completes recovery.

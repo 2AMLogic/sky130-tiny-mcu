@@ -52,7 +52,7 @@ M-mode-only core does not implement.
 4. **CSR coverage is closed by cocotb tests, not by the suite.** The
    pinned suite has no Zicsr directory (fact above), so the CSR subset
    SERV implements is verified by dedicated cocotb testbenches written
-   against the CSR list read from the pinned `serv_csr.v` — the RTL issue
+   for the CSR-enabled build against the list in pinned `serv_csr.v`. The RTL issue
    enumerates that list in its testbench, and this record's gap note is
    what stops anyone from calling the suite run "full Zicsr coverage".
 5. **Privilege-suite subsetting, declared up front**: envcfg tests that
@@ -79,19 +79,52 @@ M-mode-only core does not implement.
 7. **MCU integration check.** Separately use the cocotb/Icarus and firmware
    build pattern from sky130-riscv-soc at
    `e1135913b57ebf0cd57a7882772545fedb7291d0` (read 2026-11-19).
-   Link a freestanding RV32 image with entry 0 and a 112 B region. Enforce
-   a linker assertion for text, rodata, data, BSS and reserved stack, and
-   zero-pad the binary to 112 B. Boot it once by SPI and once by UART into
-   the real 256 B shared array, with no testbench memory extension or
-   preload. Check the last byte write, first fetch at zero, high-GPR and
-   CSR round trips, and a known result written by the running program
-   to a GPIO register. Check protected RF/bus boundaries in the memory
-   bench. Record the link map, image hash and both traces separately
-   from ISA signatures.
+   For each of `WITH_CSR=1` and `WITH_CSR=0`, link a freestanding RV32 image
+   with entry 0 and the same 112 B region. Assert that text, rodata, data,
+   BSS and reserved worst-case stack fit in the linker script, then zero-pad the binary to 112 B. Boot
+   the same binary by SPI and UART into the real 256 B array, with no
+   preload or testbench memory extension.
+   For each run, check the last write at `0x6F`, the first fetch at zero,
+   a high-GPR round trip and a known GPIO result from the program. The
+   CSR-enabled image must also round-trip an implemented writable CSR.
+   The CSR-disabled image uses base instructions and no trap handler.
+   In its memory bench check that `0x70–0x7F` is unreachable from the RF
+   and rejects CPU writes (0002). Archive each build's link map, image hash
+   and both traces separately from its ISA signatures.
 8. **Evidence rule.** Archive the command path, RTL/suite/model/tool pins,
    ISA configuration and per-test pass/fail or justified exclusions in
    `verification/records/`. Publish a product boot/execution pass only when
-   both small-image runs pass on the MCU map.
+   both loads execute on the MCU map for the configuration being reported.
+
+### A control loop that fits the firmware window
+
+A contact input on GPIO0 can control an output on GPIO3 after the board
+releases the flash lines (0005). This RV32I polling loop uses the internal
+clock, reset-default PINMUX and the deselected flash. GPIO1 remains an
+input so the CS# pull-up keeps the flash deselected. The example has no
+calls, interrupts, writable data or stack accesses.
+
+```asm
+.globl _start
+_start:
+    lui  x30, 0x40000
+    addi x30, x30, 0x200    # GPIO base
+    addi x31, zero, 8
+    sw   x31, 4(x30)       # enable output on GPIO3
+poll:
+    lw   x31, 8(x30)       # synchronized inputs
+    andi x31, x31, 1       # GPIO0
+    slli x31, x31, 3
+    sw   x31, 0(x30)       # mirror input on GPIO3
+    jal  zero, poll
+```
+
+Assemble with `riscv64-unknown-elf-as -march=rv32i -mabi=ilp32 -o contact.o contact.S`
+and link with `riscv64-unknown-elf-ld -m elf32lriscv -Ttext=0 -e _start -Map=contact.map -o contact.elf contact.o`.
+The linked text occupies 36 B at zero, worst-case stack use is 0 B, and
+76 B remain. This establishes capacity for this loop. Its input-service
+latency still requires a trace on the configured MCU. The timer-ISR and
+sustained-UART workload in 0004 needs its own linked image and timing result.
 
 ## Alternatives considered
 
@@ -116,7 +149,7 @@ M-mode-only core does not implement.
 - The verification issue (#2) inherits a fully named suite + pins; nothing
   there is left to taste.
 - The compliance run is the ISA-level verification of the core row of
-  `spec/target-spec.md`; passing it, plus the cocotb CSR tests, is what
+  `spec/target-spec.md`; passing the applicable suites and, for the enabled build, the cocotb CSR tests is what
   "passes the architectural tests" means everywhere in this repo.
 - Suite moves (ACT migration) and model pins are versioned changes: new
   decision record, never a quiet re-pin.

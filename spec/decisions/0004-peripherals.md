@@ -17,8 +17,8 @@ justification — so the absent-list is part of the decision, not a footnote.
 Two ecosystem facts frame the choice (read **2026-11-19** at the pinned
 commit, record 0001):
 
-- SERV with `WITH_CSR=1` exposes exactly one interrupt input,
-  `i_timer_irq`, and "only implements a small subset of the CSR registers"
+- Servile declares one interrupt input, `i_timer_irq`. With `WITH_CSR=1`,
+  SERV handles that interrupt and "only implements a small subset of the CSR registers"
   (`doc/interface.rst`, `doc/servile.rst`). Any peripheral beyond polling
   needs to fit that single line or add core-adjacent RTL this repo does not
   own.
@@ -55,6 +55,14 @@ commit, record 0001):
    interrupt load and maximum interval before retraining. Until then there
    is no guaranteed baud rate or PVT-wide accuracy. TX uses pin 5 when
    selected in PINMUX (0005).
+
+   Reset clears RX ready. A completed valid frame fills the one-byte RX
+   register and sets ready. An acknowledged DATA read returns the pending
+   byte (zero if empty) and consumes it. If a frame completes on that
+   same edge, latch the new byte and leave ready set. If the register is
+   full and no DATA read occurs, keep the older byte and discard the new
+   arrival. STATUS reads leave ready unchanged. Exercise these cases with
+   distinct byte values and check DATA and ready on the next read.
 3. **GPIO: 4 bits** (the post-boot flash pins of record 0005), per-pin
    output enable, output register, input register with a 2-FF synchronizer.
    Reset clears OE and OUT. Board use must follow the CS#/CIPO restrictions
@@ -65,7 +73,7 @@ commit, record 0001):
 
    | Offset | Block | Register | Width | Notes |
    |---|---|---|---|---|
-   | `0x4000_0000` | UART | `DATA` | 8 | write = TX byte, read = RX byte (RX overruns lost) |
+   | `0x4000_0000` | UART | `DATA` | 8 | write = TX byte, read consumes pending RX byte (see simultaneous arrival above) |
    | `0x4000_0004` | UART | `STATUS` | 3 | bit0 rx level (auto-baud), bit1 rx byte ready, bit2 tx ready (shift register idle — write `DATA` only when set) |
    | `0x4000_0008` | UART | `DIVISOR` | 16 | system-clock cycles per bit |
    | `0x4000_0100` | timer | `COUNT` | 32 | free-running, read-only |
@@ -102,8 +110,8 @@ commit, record 0001):
 
 - **UART interrupt line**. Rejected: `i_timer_irq` is the core's only
   interrupt input; muxing a second source in would be a local core-adjacent
-  addition with no area budget line. Polling from a control loop is
-  adequate at these baud rates.
+  addition with no area budget line. The service interval and sustained baud
+  require the polling measurement above.
 - **Timer capture input for hardware auto-baud**. Rejected for the target:
   the RX-level status bit + timer read achieves the same measurement in
   software; the hardware UART loader of record 0003 already contains the

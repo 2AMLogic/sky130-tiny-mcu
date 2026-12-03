@@ -91,9 +91,9 @@ the full MCU.
    budget and exceed that footprint. Test the drawn bbox with the
    command below. The former 0.15 mm² fallback had no derivation from a
    mapped design or comparable layout and is withdrawn. The row-5 latch
-   fallback must meet the same limits, capacity and interface and pass
-   latch timing. Record a miss at its measured value. Changing the budget
-   requires a new decision record.
+   target must also pass latch timing. A flop fallback must meet both
+   area limits with the same capacity and interface. Record a miss at its
+   measured value. Changing the budget requires a new decision record.
 5. **Publish comparative claims only with evidence.** Publish the routed non-filler
    cell area, measured padless footprint, Area-Eff result and comparison
    set together. Until then the README status stays `not yet measured`.
