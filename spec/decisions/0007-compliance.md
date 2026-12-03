@@ -39,16 +39,23 @@ M-mode-only core does not implement.
 1. **Suite: riscv-arch-test, classic riscof framework**, pinned to
    **`9bceaf5c02fa1131625bc6228b834e9e884c5801`** (branch
    `old-framework-3.x`, suite version **3.10.0**). The pin is recorded in
-   the verification flow when issue #2 lands the harness; the suite is
-   fetched by script, not hand-copied.
+   the verification flow when the ISA-run harness is added; the suite is
+   fetched by script, not hand-copied. Issue #2's merged harness
+   (PR #5) is only the cocotb/Icarus smoke counter and carries no riscof,
+   SAIL or suite pin.
 2. **Suites run: `rv32i_m/I`, `rv32i_m/Zifencei`, `rv32i_m/privilege`** —
    exactly the pinned SERV CI set minus `M` and `C`, which this design does
    not implement (record 0001). The DUT plugin targets `rv32i_m` with
    `WITH_CSR=1`, `COMPRESSED=0`, `MDU=0`.
 3. **Runner: riscof with SAIL-RISCV as the golden model**, mirroring SERV's
-   `verif/config.ini` pattern (`ReferencePlugin=sail_cSim`); the SAIL model
-   version is pinned beside the suite pin in the harness issue (#2), which
-   owns the tool pins.
+   `verif/config.ini` pattern (`ReferencePlugin=sail_cSim`). The reference
+   model is the prebuilt SAIL-RISCV binary that the pinned SERV CI
+   extracts (`.github/workflows/ci.yml`, "Setup SAIL-RISCV Model"):
+   olofk/serv commit `f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8`, path
+   `verif/bin/sail-riscv.tar.gz`, SHA-256
+   `ae5f008434b28660ce28dc4ec44b3711d597004e72dcdd6c0bff2ff15739d703`
+   (downloaded and hashed 2026-12-03). The fetch script must check that
+   digest. Using a different model is a versioned change (Consequences).
 4. **CSR coverage is closed by cocotb tests, not by the suite.** The
    pinned suite has no Zicsr directory (fact above), so the CSR subset
    SERV implements is verified by dedicated cocotb testbenches written
@@ -200,8 +207,10 @@ still require the integrated UART and timer.
 
 ## Consequences
 
-- The verification issue (#2) inherits a fully named suite + pins; nothing
-  there is left to taste.
+- The future ISA-run harness inherits a fully named suite and SAIL model
+  pin; nothing there is left to taste. No riscof or SAIL flow exists in the
+  repository yet (the merged #2 harness is the smoke counter only), so
+  every MCU signature remains pending.
 - The compliance run is the ISA-level verification of the core row of
   `spec/target-spec.md`; passing the applicable suites and, for the enabled build, the cocotb CSR tests is what
   "passes the architectural tests" means everywhere in this repo.
