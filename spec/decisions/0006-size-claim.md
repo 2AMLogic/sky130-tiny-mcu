@@ -27,16 +27,14 @@ Reference points, all read **2026-11-19**:
 | Sibling SoC budget for contrast | 3.8 mm² core budget, 16 KB SRAM | sky130-riscv-soc `spec/soc.md`, read 2026-11-19 |
 
 The 256 B estimates in record 0002 include byte decode, read and write
-selection, and an indicative minimal SERV core. The plain-flop mapping
-uses about 0.09172 mm² of the 0.10 mm² budget before peripherals, boot,
-clock distribution or placement whitespace. Even the latch subtotal is
-0.05841 mm², which is why the 0.05 mm² stretch was withdrawn. The
-full-MCU target remains unmeasured. At the maximum 100,000 µm² bbox,
-the three indicative subtotals alone require 91.72% occupancy for plain
-flops, 89.16% for enable flops and 58.41% for latches. Each omitted cell
-raises the required occupancy. The smoke counter demonstrates extraction
-only. Choosing a mapping that meets both row-12 limits requires routing
-the full MCU.
+selection, and an indicative minimal SERV core. At the maximum 100,000 µm²
+bbox and 70% non-spacer occupancy, 70,000 µm² is available for cells.
+The latch subtotal of 58,411 µm² leaves 11,589 µm² for the rest of the
+MCU, including the oscillator. The latch subtotal exceeds the former 0.05 mm²
+stretch. The plain-flop, enable-flop and byte-gated flop subtotals alone
+require 91.72%, 89.16% and 73.15% occupancy respectively in that bbox.
+Row 13 sets a floor on occupancy. Whether a denser complete design can
+route and pass timing remains open. The full-MCU target is unmeasured.
 
 ## Decision
 
@@ -84,15 +82,19 @@ the full MCU.
    instances among 211 placed components. At the 0.46 × 2.72 µm smallest
    filler master they add at least 212.70 µm², which this figure does not
    include. Its 3600 µm² requested die is a separate quantity. This example
-   verifies extraction only. Archive each design's final requests,
+   verifies extraction only. The smoke run records KLayout 0.30.13 in
+   its [provenance](../../verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/provenance.json).
+   Archive each design's final requests,
    reports, tool and PDK versions, routed GDS and signoff evidence.
 4. **Apply the 0.10 mm² target to both area measurements.** The original
    draft sets a physical area budget. A sparse placement can meet a cell
    budget and exceed that footprint. Test the drawn bbox with the
    command below. The former 0.15 mm² fallback had no derivation from a
    mapped design or comparable layout and is withdrawn. The row-5 latch
-   target must also pass latch timing. A flop fallback must meet both
-   area limits with the same capacity and interface. Record a miss at its
+   target must also pass the latch checks in 0002. Flops are an
+   unverified candidate until the full implementation meets the same
+   capacity, map and interface, closes timing, and passes both area limits
+   and row 13 on the signed-off layout. Record a miss at its
    measured value. Changing the budget requires a new decision record.
 5. **Publish comparative claims only with evidence.** Publish the routed non-filler
    cell area, measured padless footprint, Area-Eff result and comparison
@@ -121,19 +123,22 @@ the full MCU.
    | FF | `ff_n40C_1v65`, `ff_n40C_1v76`, `ff_n40C_1v95`, `ff_100C_1v65`, `ff_100C_1v95` |
 
    Use the ring characterization and clock uncertainty in 0005 for each
-   view. Check the latch build's enable and data timing if selected.
+   view. Archive the latch data and gate-pulse reports and the
+   unselected-byte waveforms specified in 0002 for each view.
    Qualify board I/O and SPI boot separately over 1.65–1.95 V (0003).
 7. **Grade layout efficiency on the final GDS.** Follow the digital
    standard-cell floor of 0.70 for drawn utilization. Require tightness
    1.0. Budget one HD row height (2.72 µm) for a dead margin on any
    edge, and at most one third of the allowed 30% whitespace (10% of
    the bbox) for any single empty region. These last two limits are
-   proposed for this MCU. The GDS utilization uses drawn geometry across
-   layers. The P&R percentage in item 3 uses instance area over the
-   placement core. [Area-efficiency convention, accessed 2026-12-03](https://github.com/2AMLogic/klayout-tools/blob/d901bc79596215e90d4f9a702bcc35cc4f38d5da/docs/design-evidence-tiers.md#area-efficiency-spec-convention-area-eff).
+   proposed budgets pending calibration against the first routed MCU.
+   The grading fixtures below exercise the checks. The GDS utilization
+   uses drawn geometry across layers. The P&R percentage in item 3 uses
+   instance area over the placement core. [Area-efficiency convention, accessed 2026-12-03](https://github.com/2AMLogic/klayout-tools/blob/d901bc79596215e90d4f9a702bcc35cc4f38d5da/docs/design-evidence-tiers.md#area-efficiency-spec-convention-area-eff).
 
    Use the repo's pinned `klt` and Python environment (klayout-tools
-   0.9.2, klayout 0.30.12). Set `gds` and `top` to the signed-off stream
+   0.9.2, KLayout 0.30.12). The [placement fixtures](https://github.com/2AMLogic/sky130-tiny-mcu/pull/6#issuecomment-7387308939)
+   below were graded with these versions. Set `gds` and `top` to the signed-off stream
    and its top-cell name. Grade the original GDS first and keep its bbox,
    including routing. Supply the HD LEF so instance area comes from each
    master's abutment dimensions. The GDS bbox of `inv_1` includes well

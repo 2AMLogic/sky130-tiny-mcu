@@ -17,8 +17,10 @@ Proposed specification and decision records for the sky130-tiny-mcu block.
   | [0006](decisions/0006-size-claim.md) | Size claim (what is measured, comparison set, command path) |
   | [0007](decisions/0007-compliance.md) | Compliance (riscv-arch-test 3.10.0 pinned, riscof + SAIL) |
 
-Records carry a `Status:` line: `proposed` until this spec's PR merges —
-ratification is that merge, after two independent reviews (engineering and
-market) by sessions that did not author the PR; the status lines flip to
-`RATIFIED` in the PR itself. Changes to any ratified row go through a new
-decision record. Agents do not relax a row to make a result pass.
+After Judge approval and fresh independent engineering and market reviews
+of the revised head, the operator decides ratification. On approval,
+update the opening description in this index, the root README’s
+`Target specification (proposed)` heading, and the status lines in
+[target-spec.md](target-spec.md) and all seven records to `RATIFIED`
+in the same PR before merge. Later changes to a ratified row require a
+superseding decision record.

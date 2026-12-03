@@ -171,8 +171,13 @@ rearms COMPARE.
 SERV holds the return PC in `mepc` in the private RF region (0002).
 The 112 B image has SHA-256
 `9061855243db426c3e75ea61a3349cabe33c195cf6dcee1722c126ce3ed9eafd`.
-The link establishes capacity. Error-free baud, service time and the
-retraining interval still require the integrated UART and timer.
+The two linked examples establish capacity for those workloads. A claim
+for another workload needs its link map, code and static data sizes, and
+worst-case stack including interrupt entry within the same 112 B.
+The contact loop polls GPIO and the UART example polls RX while servicing
+the timer. A workload claiming both inputs must measure both polling gaps
+under that load. Error-free baud, service time and the retraining interval
+still require the integrated UART and timer.
 
 ## Alternatives considered
 

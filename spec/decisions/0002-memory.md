@@ -47,7 +47,8 @@ Each of its eight 256:1 bit selectors takes 64 + 16 + 4 + 1 four-input
 muxes, for 680 `mux4_1` cells in total. On a byte write, the other 255 bytes must retain their values.
 With plain D flops, 2,048 feedback muxes add 23,062 µm² just for this
 write selection. An enable flop integrates that choice. A latch holds
-its value when its byte enable is inactive. The three mappings below are alternatives.
+its value when its byte enable is inactive. A fourth mapping clocks
+eight plain flops through one integrated clock gate per byte.
 
 | Term | Example mapping | Area (µm²) |
 |---|---|---:|
@@ -55,6 +56,7 @@ its value when its byte enable is inactive. The three mappings below are alterna
 | Byte write enables | 8 address inverters (3.7536), 32 × `and4_1` (8.7584) to predecode both nibbles, 256 × `and3_1` (6.2560) to combine high, low and write strobe | 1,912 |
 | Plain flops with write select | 2,048 × (`dfxtp_1` at 20.0192 + `mux2_1` at 11.2608) | 64,061 |
 | Enable flops | 2,048 × `edfxtp_1` (30.0288) | 61,499 |
+| Byte-gated flops | 2,048 × `dfxtp_1` (20.0192) + 256 × `dlclkp_1` (17.5168) | 45,484 |
 | Latches | 2,048 × `dlxtp_1` (15.0144), one shared enable per byte | 30,749 |
 
 Cell areas come from the TT Liberty file at the open_pdks pin above,
@@ -63,17 +65,24 @@ Synthesis may factor the logic differently. The latch estimate assumes a
 stable address and data during the write phase. Clock-phase generation,
 enable buffering and verification of glitch-free latch writes are extra.
 
-| 256 B mapping | Storage, read select and write path | Plus indicative 7,883 µm² SERV core (0006) | Remaining from 100,000 µm² |
-|---|---:|---:|---:|
-| Plain flops + hold muxes | 83,840 µm² | 91,723 µm² | 8,277 µm² |
-| Enable flops | 81,278 µm² | 89,161 µm² | 10,839 µm² |
-| Latches | 50,528 µm² | 58,411 µm² | 41,589 µm² |
+| 256 B mapping | RAM with read/write logic (µm²) | RAM + minimal SERV (µm²) | Occupancy required by subtotal alone in 100,000 µm² | Cell headroom at 70% occupancy (µm²) |
+|---|---:|---:|---:|---:|
+| Plain flops + hold muxes | 83,840 | 91,723 | 91.72% | −21,723 |
+| Enable flops | 81,278 | 89,161 | 89.16% | −19,161 |
+| Byte-gated flops | 65,263 | 73,145 | 73.15% | −3,145 |
+| Latches | 50,528 | 58,411 | 58.41% | 11,589 |
 
-The remainder must cover the difference between minimal SERV and the
-configured core, the RF/bus adapter, read register, boot logic, timer,
-UART, GPIO, reset, oscillator and inserted cells. Whitespace and routed
-geometry also consume footprint. Only a signed-off layout can establish
-whether the full MCU fits. For the dropped 512 B latch proposal, eight
+The last column budgets non-spacer cells at 0.70 × 100,000 = 70,000 µm²
+in the largest allowed padless bbox. Row 13 permits higher occupancy.
+At 85%, for example, latches leave 26,589 µm². At 70%, charging the
+illustrative 2,774 µm² ring (0005) leaves about 8,815 µm² for the
+configured core's increment over minimal SERV, RF/bus adapter, read
+register, boot logic, timer, UART, GPIO, reset, clock/enable buffers and
+inserted cells. Their mapped areas and the achievable routed density
+are unknown. Even the byte-gated flop subtotal would occupy a 104,493 µm²
+bbox at 70% before those additions.
+
+For the dropped 512 B latch proposal, eight
 512:1 read selectors take 1,360 four-input muxes and eight two-input
 muxes. Storage, read select and minimal SERV already total 0.1052 mm²
 before write decode or peripherals.
@@ -124,13 +133,39 @@ carried as a dead row.
    RAM write or alter RF state. Reset starts the PC at zero. Firmware
    initializes the registers it uses and, with CSRs enabled, its trap state.
    The loader need not clear the RF. Reads of x0 return zero.
-3. **Mapping choice.** The latch subtotal leaves about 41,589 µm² for the
-   omitted logic and placement, versus 8,277–10,839 µm² with flops. Use
-   latches as the target on that evidence. Verify glitch-free byte enables
-   and address/data setup and hold through latch closure at each corner.
-   A flop implementation is a fallback only if the same capacity, port
-   timing, software map and both measured area limits hold. A 128 B array
-   leaves no firmware space even in the 32-slot configuration.
+3. **Mapping choice.** Target latches. Of the four subtotals, only the
+   latch mapping leaves room for other cells at 70% occupancy. Flops
+   remain an unverified candidate. Qualifying a fallback requires the
+   same 256 B, port timing and software map, plus full-MCU timing closure
+   and a signed-off route passing rows 12 and 13. A 128 B array leaves
+   no firmware space even in the 32-slot configuration.
+
+   **Latch timing.** At each of the ten Liberty views in 0006, read the
+   routed netlist, parasitics and write-phase clock constraints into STA.
+   Propagate the write pulse to the physical `dlxtp_1/GATE` pins. Archive
+   setup and hold path reports for each latch D pin
+   (`report_checks -to $d_pin -path_delay max` and
+   `report_checks -to $d_pin -path_delay min`). For each gate net use
+   `report_check_types -net $gate_net -min_pulse_width -verbose -max_count $n`,
+   setting the report limit high enough to list every modeled check.
+   Record endpoint coverage and worst slack for each check. Require coverage
+   of every storage latch and nonnegative slack on the Liberty `setup_falling`
+   and `hold_falling` checks at gate closure and the modeled
+   `min_pulse_width` check on GATE. Missing or unconstrained checks fail.
+
+   **Unselected-byte retention.** Run the post-route gate-level memory
+   test with corner delays back-annotated. Fill the array with `0x55`,
+   then write `0xAA` so a stray write changes the victim byte. Issue
+   back-to-back writes with different data while changing
+   multiple address bits (including `0x7F` to `0x80` and back on the
+   physical array port). Vary legal address/data arrival near the write
+   phase boundaries. Trace the physical byte enables on every transition
+   and the latch D/Q values. Only the addressed byte may open during
+   its write window, and every gate must stay closed between windows.
+   Check the selected byte against the write data and all 255 other bytes
+   against their saved contents after each write. An unintended enable
+   pulse fails even if Q happens to retain its value. Archive the waveform,
+   assertions and readback results with the timing reports for each corner.
 4. **Capacity stretch: withdrawn.** The draft's 512 B latch build is
    dropped. Its raw cells plus read tree and the core already total
    ≈ 0.105 mm² (Context), above the 0.10 mm² target before any
@@ -153,7 +188,7 @@ The sizing and translation follow the pinned RTL, checked in both configurations
   block's is 0.10 mm².
 - **Split RF (own array) + 256 B main RAM.** Rejected: adds ≈ 0.0231 mm² of
   storage flops to gain 144 B of firmware capacity. The shared adapter
-  allows one physical array to serve both ports within the area budget.
+  allows one physical array to serve both ports.
 - **512 B stretch.** Dropped with the read-tree arithmetic above.
 - **1 KB stretch.** Dropped with the arithmetic above (0.164 mm² raw flops
   > 0.10 mm² budget).

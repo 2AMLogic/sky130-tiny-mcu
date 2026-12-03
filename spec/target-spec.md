@@ -1,9 +1,10 @@
 # Target specification — sky130-tiny-mcu
 
-- **Status**: proposed — ratification is the merge of this PR, after the
-  two independent reviews (engineering and market) required by the repo
-  instructions; the `Status:` lines of this file and the decision records
-  flip to `RATIFIED` **in this PR**, never in a follow-up commit.
+- **Status**: proposed. After Judge approval, fresh independent engineering
+  and market reviews go to the operator for ratification. On approval,
+  update this status, all seven decision-record statuses, the spec index
+  description and the root README’s target-specification heading to
+  `RATIFIED` in this PR before merge.
 - **Decision records**: [0001 core](decisions/0001-core.md) ·
   [0002 memory](decisions/0002-memory.md) ·
   [0003 program storage](decisions/0003-program-storage.md) ·
@@ -22,23 +23,40 @@
 ## Parameter table
 
 One row per draft parameter, each with target, fallback, stretch (where
-meaningful), a verification method, and its decision record.
+meaningful), a verification method, and its decision record. Edit this
+table first. The catalog reads the Markdown table in the root README,
+so mirror it there in the same change. Compare the header and every
+cell after resolving relative links from each file. The single status
+in the heading applies to all rows, which the operator ratifies together.
+Measurement progress belongs in each row’s verification or target cell.
 
 | # | Parameter | Target | Fallback | Stretch | Verification | Record |
 |---|---|---|---|---|---|---|
 | 1 | Core | SERV 1.4.0, bit-serial (`W=1`), by pinned reference `f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8`, unmodified | none — a different core supersedes record 0001 | QERV `W=4` datapath | cocotb compliance run (row 10) on the RTL; synthesis in this repo's flow | [0001](decisions/0001-core.md) |
 | 2 | Instruction set | RV32IZifencei + SERV's CSR subset (`WITH_CSR=1`, `COMPRESSED=0`, `MDU=0`) | `WITH_CSR=0`: RV32IZifencei, no traps — compliance reduces to `I`+`Zifencei` | C (`COMPRESSED=1`); M (external MDU) — each with an area measurement | run row 10 for each configuration and cocotb CSR tests on the enabled build | [0001](decisions/0001-core.md), [0007](decisions/0007-compliance.md) |
 | 3 | Core and I/O supply | 1.8 V nominal shared rail. SPI boot targets 1.65–1.95 V with enclosing I/O and board loads meeting 0003. The internal STA corner set spans 1.60–1.95 V | — | — | Verify shared rails by LVS, run post-route STA at all ten HD corners (0006), and qualify loaded SPI levels in both directions, timing and pin-6 release (0003, 0005) | [0001](decisions/0001-core.md), [0003](decisions/0003-program-storage.md), [0005](decisions/0005-pins.md), [0006](decisions/0006-size-claim.md) |
-| 4 | Clock | internal ring oscillator, ≥16 MHz at `tt_025C_1v80` (extracted timing pending) | external clock on gpio0 after boot | 32 MHz nominal | extracted ring startup, period and pulse width at the PVT points in 0006, seeded variation runs, post-route STA at each corner’s shortest supported period with uncertainty | [0005](decisions/0005-pins.md) |
-| 5 | RAM | 256 B single-port latch array, 112 B firmware in both ISA builds. Private RF uses 144 B with CSRs or 128 B with 16 B reserved without CSRs | 256 B flop implementation if timing and both row-12 limits close, same map | — (512 B withdrawn, 0002) | RF/bus arbitration, private and reserved byte boundaries in both builds, alias tests, latch closure and measured area | [0002](decisions/0002-memory.md) |
+| 4 | Clock | internal ring oscillator, ≥16 MHz at `tt_025C_1v80` (extracted timing pending) | external clock on gpio0 after boot | 32 MHz nominal | extracted ring startup, period and pulse width at the PVT points in 0006, seeded Monte Carlo for spread only, post-route STA at each corner’s shortest supported period with uncertainty | [0005](decisions/0005-pins.md) |
+| 5 | RAM | 256 B single-port latch array, 112 B firmware in both ISA builds. Private RF uses 144 B with CSRs or 128 B with 16 B reserved without CSRs | none qualified. A 256 B flop mapping is an unverified candidate pending a full-MCU route | — (512 B withdrawn, 0002) | RF/bus arbitration, private and reserved byte boundaries in both builds, alias tests, corner STA on latch data and gate pulses, and timed unselected-byte retention tests (0002). Grade area under rows 12–13 | [0002](decisions/0002-memory.md) |
 | 6 | Program storage | external 1.8 V W25Q16JW, poll BUSY with `05h` before `03h` copies 112 B to address 0 | strap RX low, idle high, train with 0x55, load 112 UART bytes | — (mask ROM costed in 0003) | test powered MCU-only reset during a non-image sector erase, partial-dip inhibit and qualified power-cycle boot. Check both loaders, 112 writes, first fetch at 0 and firmware result | [0003](decisions/0003-program-storage.md) |
 | 7 | GPIO | 3 independent GPIO with flash attached and CS# high, or 2 with UART TX. All 4 muxed bits are available with flash isolated | external clock consumes GPIO0 in each mode, leaving 1 GPIO with flash attached and UART TX selected | — | flash DO and MCU OE contention check through boot, GPIO handoff and flash reprogramming | [0005](decisions/0005-pins.md) |
 | 8 | Peripherals | one 32-bit compare timer and one polled 8N1 TX/RX UART with RX-level auto-baud | — | — | register and IRQ tests, qualify sustained RX rate, longest polling interval and drift with the timer IRQ active | [0004](decisions/0004-peripherals.md) |
 | 9 | Interrupts | one timer-IRQ line into the core (`i_timer_irq`) + machine traps; UART/GPIO polled | none (`WITH_CSR=0`) | — | timer IRQ and applicable privilege tests with CSRs, polling without CSRs | [0001](decisions/0001-core.md), [0004](decisions/0004-peripherals.md) |
 | 10 | Compliance | riscv-arch-test 3.10.0 @ `9bceaf5c02fa1131625bc6228b834e9e884c5801`, riscof/SAIL on simulation memory for I, Zifencei and applicable privilege tests, plus CSR tests | I + Zifencei for the CSR-disabled variant | ACT framework by a new record | archive ISA signatures and exclusions. Boot both loaders in each configuration, checking high GPRs in both and a writable CSR in the enabled build | [0007](decisions/0007-compliance.md) |
 | 11 | Pin count & mux | 8 MCU pins including VDD, GND and reset_n. Autonomous boot also requires the W25Q16JW and a board reset source. UART TX shares flash COPI, RX selects boot mode | — | — | test unknown state, MCU-only reset, partial dip, qualifying rail cycle and reset in external-clock mode. Check pin 3 enables, edge-256 strap sample and loader/core release order | [0005](decisions/0005-pins.md) |
-| 12 | AREA | ≤0.10 mm² each for routed non-filler cell area and padless GDS footprint of the full MCU including 256 B RAM (routing pending) | row-5 flop build at the same limits | — (0.05 mm² withdrawn, 0006) | grade route-stage non-filler cell area and final GDS top-cell bbox, require clean DRC and matching LVS on the same layout | [0006](decisions/0006-size-claim.md) |
-| 13 | Area-Eff | GDS drawn utilization ≥0.70, bbox tightness = 1.0, each dead margin ≤2.72 µm, largest empty region ≤10% of bbox (GDS grading pending) | same limits for flop build | — | pass the four drawn checks on the row-12 GDS and the economy review. Within its original bbox require non-spacer LEF occupancy ≥0.70 and a largest spacer-free empty region ≤10% | [0006](decisions/0006-size-claim.md) |
+| 12 | AREA | ≤0.10 mm² each for routed non-filler cell area and padless GDS footprint of the full MCU including 256 B RAM (routing pending) | no area relaxation for the unverified row-5 flop candidate | — (0.05 mm² withdrawn, 0006) | grade route-stage non-filler cell area and final GDS top-cell bbox, require clean DRC and matching LVS on the same layout | [0006](decisions/0006-size-claim.md) |
+| 13 | Area-Eff | GDS drawn utilization ≥0.70, bbox tightness = 1.0, each dead margin ≤2.72 µm, largest empty region ≤10% of bbox (margin and empty-region bounds await MCU calibration) | same grade required for the unverified row-5 flop candidate | — | pass the four drawn checks on the row-12 GDS and the economy review. Within its original bbox require non-spacer LEF occupancy ≥0.70 and a largest spacer-free empty region ≤10% | [0006](decisions/0006-size-claim.md) |
+
+### Statistical evidence
+
+The proposed rows make deterministic commitments. Rows 1–2 fix the core
+and ISA configuration. Row 3 binds supply and I/O checks to specified
+operating points. Row 4 grades the nominal TT ring period and uses Monte
+Carlo to characterize spread. Rows 5–11 specify capacities, digital
+functions, interfaces and tests. Row 8 qualifies UART service at the
+tested clock, drift and interrupt conditions. Rows 12–13 grade geometry
+on a single signed-off layout. None sets a population accuracy or yield
+limit. This is the row-by-row basis for assessing tier 1 item 6 at
+ratification. [Evidence-tier convention](https://github.com/2AMLogic/klayout-tools/blob/d901bc79596215e90d4f9a702bcc35cc4f38d5da/docs/design-evidence-tiers.md)
 
 ## Pin mux
 
