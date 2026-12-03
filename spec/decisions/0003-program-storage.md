@@ -7,7 +7,7 @@
   SPI flash / Stretch: optional mask ROM"; the mask-ROM stretch is dropped
   with its cost stated.
 - **Superseded by**: none.
-- **Spec rows**: `spec/target-spec.md` row 6 (Program storage).
+- **Spec rows**: `spec/target-spec.md` rows 3 and 6 (Supply, Program storage).
 
 ## Context
 
@@ -22,9 +22,9 @@ protocol, the boot mechanism, or the mask-ROM cost. Facts read
 |---|---|---|
 | sky130 ROM macro | none shipped | `libs.ref/` listing, PDK commit `c6d73a35…` (record 0002) |
 | Synthesized ROM cost | A 256 B ROM represents 2,048 constants. Its area depends on the image and logic minimization. A numerical area comparison requires synthesis with a named image. | Record 0002 gives measured cell areas for writable storage only. |
-| Reference flash | Winbond W25Q16JWSNJQ, standard SPI, 1.65–1.95 V. `03h` takes a 24-bit address and streams bytes MSB first. With CS# high the outputs are high impedance after at most 7 ns. | [Winbond W25Q16JW Rev H](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf), Pin Descriptions, Read Data, Power-Up Timing, AC Characteristics and Ordering Information, read 2026-11-25 |
+| Reference flash | Winbond W25Q16JWSNJQ, standard SPI, 1.65–1.95 V. `03h` takes a 24-bit address and streams bytes MSB first. The output-disable limit after deselection is 7 ns under the AC conditions below. | [Winbond W25Q16JW Rev H](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf), Pin Descriptions, Read Data, Power-Up Timing, AC Characteristics and Ordering Information, read 2026-11-25 |
 | Flash busy across MCU reset | A powered flash accepts Read Status Register-1 (`05h`) during an erase or program. It ignores Read Data (`03h`) while BUSY is set. A 4 KiB sector erase can take 400 ms. | [Winbond W25Q16JW Rev H](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf), Status Register-1 bit S0, Read Status Register, Read Data and AC Electrical Characteristics, read 2026-11-26 |
-| Board interface | MCU I/O and flash share a nominal 1.8 V rail. Provide a CS# pull-up to that rail. Keep unused IO2/IO3 pulled high for single-SPI operation. | Flash thresholds and timing from the same datasheet. Integration must check pad VOH/VOL, VIH/VIL, load and delays. The 1.60 V internal STA corner is outside the flash supply range. |
+| Board interface | MCU I/O and flash share a nominal 1.8 V rail. Provide a CS# pull-up to that rail. Keep unused IO2/IO3 pulled high for single-SPI operation. | See the electrical requirements below. The 1.60 V internal STA corner is outside the flash supply range. |
 | Precedent for a tiny boot FSM | the sibling SoC uses a 4 KB boot ROM whose firmware copies/receives code into SRAM (`spec/soc.md` § Memory map, read 2026-11-19); this block has no room for a firmware ROM, so the copy is hardware | 2AMLogic/sky130-riscv-soc @ `e1135913b57ebf0cd57a7882772545fedb7291d0` |
 
 The external flash supplies persistent storage. Copying the program frees
@@ -32,6 +32,37 @@ the SPI controller after boot. The board wiring still limits independent
 GPIO use (record 0005).
 
 ## Decision
+
+### SPI electrical requirements for the enclosing design
+
+The enclosing design supplies the I/O buffers for this padless MCU. Both
+noise margins must be positive at each receiver across the shared
+1.65–1.95 V rail and at every supported process and temperature corner. Use worst-case
+loaded levels, including pull-ups, input leakage, rail drop and ground offset.
+`VCC` below is the voltage at the flash.
+
+| Direction | High-level margin must exceed 0 V | Low-level margin must exceed 0 V |
+|---|---|---|
+| MCU → flash (SCLK, CS#, COPI) | MCU VOH(min) at flash − 0.7 × VCC | 0.3 × VCC − MCU VOL(max) at flash |
+| Flash → MCU (CIPO) | Flash VOH(min) at MCU − MCU VIH(min) | MCU VIL(max) − flash VOL(max) at MCU |
+
+The flash guarantees VOH ≥ VCC − 0.20 V at −100 µA and VOL ≤ 0.20 V
+at +100 µA. Limit the total CIPO DC load to those source/sink currents.
+For example, at 1.65 V the flash input limits are 1.155 V high and
+0.495 V low, and its output guarantees are 1.45 V high and 0.20 V low.
+Apply the formulas at each rail voltage. [W25Q16JW Rev H, §9.4, read 2026-12-03](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf#page=60)
+
+Limit total load on each SPI net to 30 pF, including pads, package,
+traces and attached peripherals. At the flash inputs require rise and fall
+times ≤5 ns, including a CS# rise through the pull-up. Budget outbound
+pad and board delays for the flash's CS# timing and COPI setup/hold
+(2 ns/4 ns). For CIPO sampling, include outbound clock delay, the flash's
+6 ns maximum clock-low-to-output-valid time, return delay and MCU input
+setup/hold at the fastest boot clock. Qualify the pin-6 output enable
+under the handoff rule in [0005](0005-pins.md). Archive the selected pad models,
+board loads and worst-case margins at integration signoff. [W25Q16JW Rev H, §§9.5–9.6, read 2026-12-03](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf#page=61)
+
+### Boot sequence
 
 1. **SPI copy.** A high RX at strap sample (0005) selects SPI mode 0.
    On every SPI boot, assert CS#, send `05h` and clock complete status
