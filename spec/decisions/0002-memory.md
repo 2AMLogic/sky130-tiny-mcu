@@ -75,12 +75,12 @@ enable buffering and verification of glitch-free latch writes are extra.
 The last column budgets non-spacer cells at 0.70 × 100,000 = 70,000 µm²
 in the largest allowed padless bbox. Row 13 permits higher occupancy.
 At 85%, for example, latches leave 26,589 µm². At 70%, charging the
-illustrative 2,774 µm² ring (0005) leaves about 8,815 µm² for the
+illustrative 3,810 µm² ring (0005) leaves about 7,779 µm² for the
 configured core's increment over minimal SERV, RF/bus adapter, read
 register, boot logic, timer, UART, GPIO, reset, clock/enable buffers and
 inserted cells. Their mapped areas and the achievable routed density
-are unknown. Even the byte-gated flop subtotal would occupy a 104,493 µm²
-bbox at 70% before those additions.
+are unknown. The byte-gated flop subtotal plus the same ring already
+exceeds 70,000 µm² by about 6,955 µm² before those additions.
 
 For the dropped 512 B latch proposal, eight
 512:1 read selectors take 1,360 four-input muxes and eight two-input
@@ -199,7 +199,6 @@ The sizing and translation follow the pinned RTL, checked in both configurations
   binding software constraint, and it feeds record 0003 (boot) and 0007
   (production-map execution check).
 - Register accesses take memory cycles (bit-serial RF through the shared
-  array), deepening SERV's already-large cycle counts; accepted, since the
-  block's performance contract is "control tasks at ≥ 16 MHz", not MIPS.
+  array). Measure service latency on the workloads in 0004 and 0007.
 - The array is generated RTL and verified by the cocotb memory testbench;
   its measured area lands in the flow reports that record 0006 consumes.

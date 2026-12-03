@@ -24,7 +24,7 @@ protocol, the boot mechanism, or the mask-ROM cost. Facts read
 | Synthesized ROM cost | A 256 B ROM represents 2,048 constants. Its area depends on the image and logic minimization. A numerical area comparison requires synthesis with a named image. | Record 0002 gives measured cell areas for writable storage only. |
 | Reference flash | Winbond W25Q16JWSNJQ, standard SPI, 1.65–1.95 V. `03h` takes a 24-bit address and streams bytes MSB first. The output-disable limit after deselection is 7 ns under the AC conditions below. | [Winbond W25Q16JW Rev H](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf), Pin Descriptions, Read Data, Power-Up Timing, AC Characteristics and Ordering Information, read 2026-11-25 |
 | Flash busy across MCU reset | A powered flash accepts Read Status Register-1 (`05h`) during an erase or program. It ignores Read Data (`03h`) while BUSY is set. A 4 KiB sector erase can take 400 ms. | [Winbond W25Q16JW Rev H](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf), Status Register-1 bit S0, Read Status Register, Read Data and AC Electrical Characteristics, read 2026-11-26 |
-| Board interface | MCU I/O and flash share a nominal 1.8 V rail. Provide a CS# pull-up to that rail. Keep unused IO2/IO3 pulled high for single-SPI operation. | See the electrical requirements below. The 1.60 V internal STA corner is outside the flash supply range. |
+| Board interface | MCU I/O and flash share a nominal 1.8 V rail. Use active CS# deselection and a static pull-up to that rail. Keep unused IO2/IO3 pulled high for single-SPI operation. | See the electrical requirements below. The 1.60 V internal STA corner is outside the flash supply range. |
 | Precedent for a tiny boot FSM | the sibling SoC uses a 4 KB boot ROM whose firmware copies/receives code into SRAM (`spec/soc.md` § Memory map, read 2026-11-19); this block has no room for a firmware ROM, so the copy is hardware | 2AMLogic/sky130-riscv-soc @ `e1135913b57ebf0cd57a7882772545fedb7291d0` |
 
 The external flash supplies persistent storage. Copying the program frees
@@ -34,6 +34,29 @@ GPIO use (record 0005).
 ## Decision
 
 ### SPI electrical requirements for the enclosing design
+
+**Programming voltage.** Let `Vprog` be the actual flash-pin VCC during
+erase and page program, and `Vread` the voltage at the same pins during
+boot. Winbond specifies `0.90 × Vprog ≤ Vread ≤ 1.10 × Vprog`, within
+the 1.65–1.95 V operating range. To support **every** boot voltage in
+that range, the lowest programming voltage must be ≥1.95/1.10 V and
+the highest must be ≤1.65/0.90 V. Use **1.80 V ±1% (1.782–1.818 V)**
+at the flash pins for factory programming and for GPIO field updates.
+Include regulator tolerance, ripple and board drop through BUSY clearing.
+Enable erase/write only in this window and at least 5 ms after flash
+VCC reaches its operating minimum on power-up (`tPUW`). A board unable to establish these conditions must
+inhibit field writes. [W25Q16JW Rev H, §§9.2 note 1 and 9.3, read 2026-12-03](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf#page=57)
+
+Qualify both extreme pairings with a known 112-byte image. Erase and
+program at the stated programming voltage, wait for BUSY to clear,
+then boot at the paired read voltage. Exercise both the factory and GPIO
+programming paths. Record VCC at the flash through each operation and
+compare every loaded byte and the first fetch with the programmed image.
+
+| Erase/program at flash pins | Boot read at flash pins | Change from programming voltage |
+|---|---|---:|
+| 1.782 V | 1.95 V | +9.43% |
+| 1.818 V | 1.65 V | −9.24% |
 
 The enclosing design supplies the I/O buffers for this padless MCU. Both
 noise margins must be positive at each receiver across the shared
@@ -54,7 +77,7 @@ Apply the formulas at each rail voltage. [W25Q16JW Rev H, §9.4, read 2026-12-03
 
 Limit total load on each SPI net to 30 pF, including pads, package,
 traces and attached peripherals. At the flash inputs require rise and fall
-times ≤5 ns, including a CS# rise through the pull-up. Budget outbound
+times ≤5 ns, including the actively driven CS# rise. Budget outbound
 pad and board delays for the flash's CS# timing and COPI setup/hold
 (2 ns/4 ns). For CIPO sampling, include outbound clock delay, the flash's
 6 ns maximum clock-low-to-output-valid time, return delay and MCU input
@@ -62,12 +85,15 @@ setup/hold at the fastest boot clock. Qualify the pin-6 output enable
 under the handoff rule in [0005](0005-pins.md). Archive the selected pad models,
 board loads and worst-case margins at integration signoff. [W25Q16JW Rev H, §§9.5–9.6, read 2026-12-03](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf#page=61)
 
-For a passive CS# deselect, budget the pull-up tolerance and total capacitance.
-A first-order 10–90% rise takes `ln(9) × R × C`. At 30 pF, a rise of
-5 ns corresponds to about 75.9 Ω. Check loaded MCU VOL at the resulting
-sink current. An enclosing design using active deselection must also qualify
-the reset path if it releases a low CS# to the pull-up. Record the actual
-resistance, pad drive and net capacitance for each transition.
+Require a push-pull high transition for **every** deselect with the rail
+valid, including reset asserted while CS# is low, the loader handoff and
+bit-banged commands. At 30 pF, a 5 ns passive 10–90% rise would require
+`R ≤ 5 ns / (ln(9) × 30 pF) = 75.9 Ω`, drawing about 24 mA at 1.8 V
+with CS# near ground. The board pull-up is for static high and supply
+tracking. Release the driver to it only after the active edge has settled
+high at the flash. Size it for static leakage and loaded VOL. Archive
+the 10–90% rise, 90–10% fall, CS# high level after release and pin-6
+guard at the actual load, including a reset from a driven low.
 
 ### When the flash can accept a command
 
@@ -82,6 +108,12 @@ asserting CS#. After a partial dip, keep reset asserted until the board
 completes this sequence, even if VCC has already returned to 1.8 V.
 The supervisor owns this timing before the MCU samples the strap.
 [Winbond W25Q16JW Rev H, §9.3 and Figs. 58a–c, read 2026-12-03](https://www.winbond.com/resource-files/W25Q16JW%20RevH%2005262026%20Plus.pdf#page=58)
+
+A reset or power cycle does not change the voltage pairing required for
+the stored image. If supply left the programming window during an update
+before BUSY cleared, treat the affected image as unknown. Recover via
+the UART loader or an isolated programmer, re-erase and program at
+1.80 V ±1%, and verify the image before relying on SPI boot.
 
 ### Boot sequence
 

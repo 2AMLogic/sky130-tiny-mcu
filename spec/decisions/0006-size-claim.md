@@ -30,8 +30,9 @@ The 256 B estimates in record 0002 include byte decode, read and write
 selection, and an indicative minimal SERV core. At the maximum 100,000 µm²
 bbox and 70% non-spacer occupancy, 70,000 µm² is available for cells.
 The latch subtotal of 58,411 µm² leaves 11,589 µm² for the rest of the
-MCU, including the oscillator. The latch subtotal exceeds the former 0.05 mm²
-stretch. The plain-flop, enable-flop and byte-gated flop subtotals alone
+MCU. The illustrative ring in 0005 uses 3,810 µm² of that, leaving
+7,779 µm² for its buffers and the remaining logic. The latch subtotal
+exceeds the former 0.05 mm² stretch. The plain-flop, enable-flop and byte-gated flop subtotals alone
 require 91.72%, 89.16% and 73.15% occupancy respectively in that bbox.
 Row 13 sets a floor on occupancy. Whether a denser complete design can
 route and pass timing remains open. The full-MCU target is unmeasured.
@@ -125,7 +126,10 @@ route and pass timing remains open. The full-MCU target is unmeasured.
    Use the ring characterization and clock uncertainty in 0005 for each
    view. Archive the latch data and gate-pulse reports and the
    unselected-byte waveforms specified in 0002 for each view.
-   Qualify board I/O and SPI boot separately over 1.65–1.95 V (0003).
+   For board I/O and SPI boot over 1.65–1.95 V, archive the loaded
+   active CS# edges and pin-6 release timing. Include both 0003
+   qualification runs for factory and GPIO programming, pairing 1.782 V
+   erase/write with 1.95 V boot and 1.818 V erase/write with 1.65 V boot.
 7. **Grade layout efficiency on the final GDS.** Follow the digital
    standard-cell floor of 0.70 for drawn utilization. Require tightness
    1.0. Budget one HD row height (2.72 µm) for a dead margin on any

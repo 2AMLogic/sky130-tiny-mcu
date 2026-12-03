@@ -101,7 +101,8 @@ M-mode-only core does not implement.
 A contact input on GPIO0 can control an output on GPIO3 after the board
 releases the flash lines (0005). This RV32I polling loop uses the internal
 clock, reset-default PINMUX and the deselected flash. GPIO1 remains an
-input so the CS# pull-up keeps the flash deselected. The example has no
+input after the loader actively deselects the flash. The board pull-up
+holds CS# high during the loop. The example has no
 calls, interrupts, writable data or stack accesses.
 
 ```asm
