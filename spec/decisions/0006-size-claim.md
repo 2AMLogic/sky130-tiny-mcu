@@ -36,10 +36,14 @@ full-MCU target remains unmeasured.
 ## Decision
 
 1. **Measure the full, padless MCU, including the 256 B shared RAM.**
-   Grade both the routed instance area and the area of the final GDS
-   top-cell bounding box. The first accounts for the cells that the design
-   and flow require. The second includes their spacing, clock and signal
-   routing, power grid and pin extents. Use the same DRC-clean,
+   Grade both the routed non-filler instance area and the area of the
+   final GDS top-cell bounding box. The first sums the placed logic,
+   sequential, buffer, clock-tree, tap and endcap instances that the
+   design and flow require, and excludes filler instances, as the pinned
+   OpenROAD utilization metric does. The second includes filler, spacing,
+   clock and signal routing, power grid and pin extents. Report the
+   filler instance count and area beside the first measure so the two
+   can be reconciled. Use the same DRC-clean,
    LVS-matched layout for both. Report the requested die and snapped core
    alongside them so the reader can reconstruct the floorplan.
 2. **Compare like quantities.** Route minimal SERV from the pinned tree
@@ -50,7 +54,7 @@ full-MCU target remains unmeasured.
    and memory content on both sides and disclose the external flash and
    board reset source. A package outline or the requested die box cannot
    supply a missing die measurement.
-3. **Extract routed cell area.** The final P&R report supplies the
+3. **Extract routed non-filler cell area.** The final P&R report supplies the
    snapped core area and the route-stage utilization percentage. From the
    repo root, this example grades the [committed smoke counter](../../verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/place-and-route.json).
    For the MCU and SERV, set `report` to each build's final report.
@@ -71,7 +75,10 @@ full-MCU target remains unmeasured.
    ```
 
    On that counter, 1506.44 µm² × 22.3422% gives 336.57 µm² of routed
-   cells. Its 3600 µm² requested die is a separate quantity. This example
+   non-filler instance area. The same report records 170 filler
+   instances among 211 placed components. At the 0.46 × 2.72 µm smallest
+   filler master they add at least 212.70 µm², which this figure does not
+   include. Its 3600 µm² requested die is a separate quantity. This example
    verifies extraction only. Archive each design's final requests,
    reports, tool and PDK versions, routed GDS and signoff evidence.
 4. **Apply the 0.10 mm² target to both area measurements.** The original
@@ -82,7 +89,7 @@ full-MCU target remains unmeasured.
    fallback must meet the same limits, capacity and interface and pass
    latch timing. Record a miss at its measured value. Changing the budget
    requires a new decision record.
-5. **Publish comparative claims only with evidence.** Publish the routed
+5. **Publish comparative claims only with evidence.** Publish the routed non-filler
    cell area, measured padless footprint, Area-Eff result and comparison
    set together. Until then the README status stays `not yet measured`.
 6. **PDK and timing corners.** Use sky130A, `sky130_fd_sc_hd`, open_pdks
@@ -124,6 +131,26 @@ full-MCU target remains unmeasured.
    Record the JSON and the layout economy review of that stream. Row 13
    requires all four numeric checks and a passing economy review.
 
+   **Filler does not count as occupancy.** The four checks measure drawn
+   geometry, and filler cells drawn in vacant placement sites satisfy
+   them without any logic being there. Two inverters in opposite corners
+   of a 20-row, 160-site region fail all four checks. The same placement
+   with every vacant site filled with `fill_{1,2,4,8}` passes all four on
+   an identical bbox. Therefore the economy review must also run the
+   empty-region and utilization checks on the effective placement with
+   spacers removed. It uses the same signed-off GDS and the same bbox
+   as the footprint source, and it removes only `sky130_fd_sc_hd__fill_*`
+   masters. Tap and endcap cells stay because the flow requires them.
+   `klt economy --cell-footprint` supplies the fill split by master. The
+   record must state the non-filler instance area divided by the bbox
+   area, the filler area and count, and the largest empty region
+   with fillers removed. The review rejects the layout when that
+   effective empty region exceeds the 10% limit or the effective
+   utilization falls below the 0.70 floor. Both limits are the item's own,
+   applied to the effective placement. A rejection is recorded as a miss
+   of row 13. The two-inverter fixture, with and without fillers, is the
+   regression case for this method: both variants must be rejected.
+
    ```sh
    klt economy "$gds" --top "$top" --budget-um2 100000 \
      --area-eff-min-utilization 0.70 --area-eff-require-bbox-tightness \
@@ -139,7 +166,7 @@ full-MCU target remains unmeasured.
   requested floorplan snapped to the site grid, so the author of the
   request would choose the number the claim rests on. Grading utilization
   of a fixed core, or a shrink-to-fit procedure, would also work but adds
-  a tuning loop; the routed cell area needs neither.
+  a tuning loop; the routed non-filler cell area needs neither.
 - **Claiming core-only area** (SERV alone, RAM excluded — what SERV's own
   2.1kGE does). Rejected as *the* claim: the block's whole point is the
   paid-for total, RAM included; core-only is still published as the
