@@ -557,9 +557,20 @@ parse_dependencies() {
     return
   fi
   # Two-stage parse (#4508): select dependency lines (checkbox UNCHECKED-only,
-  # #7973), then extract every N / OWNER/REPO#N.
+  # #7973), then extract every N / OWNER/REPO#N. The sed stage between them
+  # is the #14732/#14750 parent-reference rule, identical to
+  # champion-common.md's extract_blocker_refs: a reference introduced by
+  # `Part of` (case-insensitive, optionally followed by the one bounded word
+  # `Epic` — Loom's generated `Part of Epic #N` vocabulary) names the issue's
+  # PARENT, not a blocker, and is masked before extraction. The bound is
+  # deliberate: no wider word run, so "Part of issue #2" and prose keep the
+  # established whole-line capture. It keys off the introducing phrase, never
+  # the number, so a parent genuinely declared again as a dependency still
+  # counts. This branch only — the park-record branch above keeps its own
+  # precedence (#13414).
   echo "$body" \
     | grep -E '(Blocked by|Depends on|Requires|\- \[ \])[*_:[:space:]]*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+' \
+    | sed -E 's/[Pp][Aa][Rr][Tt] [Oo][Ff][*_:.[:space:]]*([Ee][Pp][Ii][Cc][*_:.[:space:]]*)?([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#[0-9]+/ /g' \
     | grep -oE '([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+' | sed 's/^#//' | sort -u
 }
 ```
@@ -673,6 +684,36 @@ a later pass to sort out.
 
 ### Unblocking Logic
 
+For the **issue dependency check** (#15528), run `parse_dependencies "$body"`
+even when working by hand. It reads ordinary declarations such as
+`Depends on #962` and unchecked dependency boxes. For park records it uses
+`loom-daemon park-record parse`. Pass only the printed dependencies to
+`resolve_dep_states`. Proceed through the remaining gates only when the resolver
+reports all dependencies resolved and `deps_fully_resolved` confirms every ref.
+
+If `parse_dependencies` prints nothing, skip the dependency-based label edit
+and “Unblocked” comment for that issue. On #8698, a checked box and two park
+reasons cited closed issue #8674, but neither park declared it as a blocker.
+Never fill an empty result from a checked box, `reason="..."` or other prose.
+Continue the PR evidence check, awaiting-revision conversion and due transient
+park release under their own rules below.
+
+A **newer reason-only park record is the current hold (#16111)**. Resolved
+`Blocked by` records are not the whole park when the body also carries a record
+naming no blocker (`blocker == null`, not `transient`) with a **later** `at=`:
+that later record is what the park is for now — a step only a role or a human
+can finish — and `check_and_unblock` leaves `loom:blocked` in place, with a
+kept-parked line and no comment. On 2am#8896, `reason="attended: telemetry
+store"` (14:08) was written over blockers that closed at 10:09; the sweep read
+only the closed blockers, restored `loom:issue` and dispatched a Builder about
+hourly. The comparison is newest-`at=`-wins over parsed timestamps (the
+daemon's `2026-11-30T14:08:39Z` shape), never line order. A record that is
+undated, unparseable, or `--transient` (its own release path) counts for
+nothing, so an **older** leftover `(unstated)` record — a released daemon hold,
+a superseded Curator park (#14683) — never holds: the newer `Blocked by` record
+wins and the sweep lifts when those blockers close. The PR side reads the same
+signal through `pr_has_superseding_block` (`additional-park-record-*`).
+
 Permanent block (#8742): `<!-- loom:permanent-block -->` (own line; quoted prose
 doesn't count) counts from a trusted comment, or the body **only if its author is trusted** (`--with-body`). Champion
 and `check_and_unblock_prs` check the same. Removing `loom:blocked` ⇒ audit comment.
@@ -700,12 +741,33 @@ resolve_dep_states() {
   # answers false: the hold is preserved, never guessed off. Output: line 1
   # `true`/`false` (all deps terminal?), line 2 the space-joined resolved
   # refs for the unblock announcement, both read through the daemon's
-  # eval-safe KEY=VALUE quoting.
+  # eval-safe KEY=VALUE quoting. `RESOLVED` is the closed subset (#15193):
+  # it is announcement text only and never evidence that the hold may lift —
+  # lift only on `ALL_RESOLVED=true` AND the `deps_fully_resolved` set gate.
   local out ALL_RESOLVED="" RESOLVED=""
   out=$(loom-daemon dep-recheck-fingerprint dep-states --refs "$1" 2>/dev/null) || out=""
   eval "$(printf '%s\n' "$out" | grep -E '^(ALL_RESOLVED|RESOLVED)=')" || true
   [ "$ALL_RESOLVED" = "true" ] || ALL_RESOLVED=false
   printf '%s\n%s\n' "$ALL_RESOLVED" "$RESOLVED"
+}
+
+deps_fully_resolved() {
+  # #15193: the all-or-nothing gate. A park record set is robust to stale
+  # citations of closed blockers ONLY if the hold lifts when EVERY cited
+  # dependency is resolved — a verdict naming just the closed subset (three
+  # of five children on a split tracker, say) must leave it parked. Both
+  # lists are normalised the same way — whitespace-split (`parse_dependencies`
+  # emits one ref per line, the daemon's `RESOLVED` one space-joined line)
+  # and a leading `#` dropped from same-repo refs (`#104` -> `104`;
+  # cross-repo OWNER/REPO#N tokens already match on both sides) — then the
+  # deps side is filtered against the resolved set: any open, unknown, or
+  # dropped dependency survives it, as does every dep against an empty
+  # resolved list, and answers false. Fail closed, no label write, no
+  # comment.
+  local missing
+  missing=$(printf '%s\n' "$1" | tr -s '[:space:]' '\n' | sed -e '/^$/d' -e 's/^#\([0-9][0-9]*\)$/\1/' \
+    | grep -vxF -f <(printf '%s\n' "$2" | tr -s '[:space:]' '\n' | sed -e '/^$/d' -e 's/^#\([0-9][0-9]*\)$/\1/')) || true
+  [ -z "$missing" ]
 }
 
 check_and_unblock() {
@@ -740,7 +802,37 @@ check_and_unblock() {
     local all_resolved=$(printf '%s\n' "$dep_verdict" | sed -n '1p')
     local resolved_deps=$(printf '%s\n' "$dep_verdict" | sed -n '2p')
 
+    # #15193: all-or-nothing gate, deliberately INDEPENDENT of the
+    # `all_resolved` flag above — a misread verdict (or a Guide copying the
+    # closed subset `RESOLVED` list into the announcement and restoring on
+    # it) must not lift the hold. `resolved_deps` is announcement text only;
+    # every parsed dependency has to be in it, or the issue stays parked
+    # with no label write and no comment.
+    deps_fully_resolved "$deps" "$resolved_deps" || continue
+
     if [ "$all_resolved" = true ]; then
+      # Reason-only park gate (#16111): resolved `Blocked by` records are not
+      # the whole park when a record naming no blocker (`blocker == null`,
+      # not `transient`) was written AFTER them. That later record is what the
+      # park is for now, and only a role or a human lifts it (2am#8896:
+      # `attended: telemetry store`, parked 14:08 over blockers closed at
+      # 10:09, was re-released hourly). Newest `at=` wins, compared as parsed
+      # timestamps in the daemon's own `2026-11-30T14:08:39Z` shape, never
+      # line order. An undated or unparseable `at` counts for nothing, so an
+      # older leftover `(unstated)` record never holds (#14683); a
+      # `--transient` record keeps its own release path. Unreadable or
+      # non-JSON => no hold signal (the gates below still apply).
+      local reason_park
+      reason_park=$(loom-daemon park-record parse --json <<<"$body" 2>/dev/null | jq -r '
+        def ts: .at // "" | try fromdateiso8601 catch empty;
+        ([.records[]? | select(.blocker == null and .transient == null) | ts] | max) as $r
+        | ([.records[]? | select(.blocker != null) | ts] | max) as $b
+        | if $r != null and ($b == null or $r > $b) then "hold" else "clear" end') || reason_park=''
+      if [ "$reason_park" = hold ]; then
+        echo "Skipped #$number (body dependency resolved, but a newer reason-only park record remains — leaving loom:blocked): $title"
+        continue
+      fi
+
       # Superseding-block gate (#4634): a resolved body dependency is NOT
       # sufficient on its own — check whether a linked implementation PR is
       # still open with a blocking review state before trusting it.
@@ -783,6 +875,7 @@ check_and_unblock() {
   # Pull requests (#8925): a SEPARATE enumeration (`gh issue list` never
   # surfaces a PR) — see "Problem: Stuck Blocked Issues".
   check_and_unblock_prs
+  guide_stack_roots                # #15970: a stack whose root cannot progress -> the root gets an owner
   convert_awaiting_revision_parks  # #10936: unnamed awaiting-revision parks -> revise path
   release_due_transient_parks      # #13606: expired `--transient` parks release by `until`
 }
@@ -790,12 +883,157 @@ check_and_unblock() {
 
 ### Unblocking Pull Requests (#8925)
 
-A parked PR clears to a review-lane label, never `loom:issue` (a PR was never
-curated), and its superseding check reads the PR's OWN state, not a linked
-PR's. `check_and_unblock_prs`, `pr_has_superseding_block` and
-`previous_review_label` are defined in full, with a worked example, in
-`.loom/docs/park-record.md#the-unblock-sweeps-pr-side-functions`
-— read on demand, not inlined here.
+Load the full PR sweep, including its reason-only evidence helper, from
+`.loom/docs/park-record.md#the-unblock-sweeps-pr-side-functions`. Run
+`check_and_unblock_prs` to restore the review lane or hand a cleared conflict
+to Doctor. Verify any reported reason-only candidate through that section.
+
+### Stack Roots: a chain whose root cannot progress (#15970)
+
+**This is the one place the root-ownership rule is written.** Champion's
+`champion-pr-merge.md` → "Part 1c" points here and does only its own half: it
+never merges a stack member, and it posts one notice per chain on the root.
+
+A stack is a chain of open PRs, each targeting the previous one's branch.
+Nothing in it can merge until its **root** — the PR based on the default
+branch, or on a branch no open PR heads — lands. When the root is a draft,
+carries no label any role's queue reads, or conflicts with its base, the
+whole chain waits forever while the repo reads as quiet: zero ready issues,
+a set of Champion holds, nobody's item. On 2026-11-29 two repos sat three
+days like that (twelve and eight PRs). The landing mechanics already exist
+(`merge-pr.sh` retargets each child as its parent merges); what was missing
+is an owner for the root. **Guide is that owner.** Run this once per triage
+cycle, right after `check_and_unblock_prs`.
+
+`loom-daemon forge pr-stack --roots` finds every such chain in one read and
+prints one line per stack: the root and its head sha, the members, the lines
+off the default branch, and the root's `root_state` (`draft`, `unlabelled`,
+`conflicting`; `ok` when none) with its `lane`. **Guide acts once per chain
+per root head sha**; a second pass is a silent skip.
+
+| Root `lane=` | Meaning | Guide |
+|---|---|---|
+| `unowned` | No label gives the root an owner — `draft` / `unlabelled` / `conflicting` are its only obstacles | **Act**, below |
+| `frozen`, `external` | Hard exclusion (`hard-exclusion-labels.sh`) | Nothing — never comment, never relabel |
+| `held` | `loom:blocked` / `loom:operator` (or a retired name): a decision is pending | Nothing — the unblock sweep or the operator owns it |
+| `review`, `approved`, `changes-requested`, `claimed` | Already in a lane | Nothing — it is moving — **unless the root is a draft**: no lane owner un-drafts it, so Guide runs `gh pr ready` and comments once, and writes **no label** (the lane stays) |
+
+Acting on an `unowned` root, in order: mark a draft ready (`gh pr ready`),
+then route it — to **Doctor** (`loom:changes-requested` + `loom:merge-conflict`,
+the existing conflict-handoff pair, only where `loom-daemon park-record
+guide-conflict-route` answers `enabled`) when it is `conflicting`, otherwise
+to **review** (`loom:review-requested`, so Judge takes the chain root-first).
+When Guide must not or cannot do one of those steps — the root is a fork's
+branch (`fork=1`), a write fails, or conflict routing answers anything but
+`enabled` — the chain becomes **one ranked decision on the root**
+(`loom-daemon operator-decision apply`, per `label-state-machine.md` →
+"Routing to a human"): never a bare `loom:operator`, never one per member.
+
+```bash
+# pr_stack_field <LINE> <KEY> — one `key=value` field of a LOOM-PR-STACK
+# line (every value is one shell word). The same parser as champion-pr-merge.md.
+pr_stack_field() {
+  printf '%s\n' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1
+}
+
+# stack_root_body_has <ROOT> <NEEDLE> — does the root's description contain
+# NEEDLE? Asks after the operator-decision start marker (one hold per decision).
+stack_root_body_has() {
+  "$GH_READ" pr view "$1" --json body --jq .body | grep -qF -- "$2"
+}
+
+# stack_root_has_marker <ROOT> <MARKER> — does the root carry a comment that
+# STARTS with MARKER? A raw comment grep, like Champion's: it only suppresses
+# a repeat, it grants nothing (#5371: startswith, not a quote).
+stack_root_has_marker() {
+  [ "$("$GH_READ" pr view "$1" --json comments --jq "[.comments[].body] | any(startswith(\"$2\"))")" = "true" ]
+}
+
+# guide_stack_root_decide <ROOT> <MEMBERS> <WHY> <STEP> — the ONE operator ask
+# per chain: a ranked decision on the root (label-state-machine.md → "Routing
+# to a human"; apply writes the decision block, then loom:operator). A root
+# that already carries a decision is left alone: never a second hold on it.
+guide_stack_root_decide() {
+  local root="$1" members="$2" why="$3" step="$4"
+  if stack_root_body_has "$root" "loom:operator-decision:start"; then
+    echo "stack root #$root already carries an operator decision — no second ask"; return 0
+  fi
+  jq -n --arg root "$root" --arg members "$members" --arg why "$why" --arg step "$step" \
+    '{question: ("Should #" + $root + ", the root of a " + $members + "-PR stack, be moved forward by hand?"),
+      context: ("#" + $root + " is " + $why + ". Guide could not " + $step + ", and nothing in the stack can merge until this root lands."),
+      options: [
+        {id: "a", label: "Fix the root by hand and send it to review",
+         why: "Unblocks every member at once; costs the operator the one step Guide could not do."},
+        {id: "b", label: "Close the root and its stack",
+         why: "Ends the wait if the work is abandoned; worst when the work is wanted, since every member leaves the queue."}],
+      recommended: "a",
+      context_links: ["#" + $root]}' \
+    | loom-daemon operator-decision apply "$root" --input - >/dev/null \
+    && echo "stack root #$root: operator decision filed — $step"
+}
+
+# guide_stack_root <LINE> — act ONCE per chain per root head sha on one
+# LOOM-PR-STACK line. Idempotent: an act marker on the root stops a re-act
+# after someone undid the labels; a decision block stops a second ask; and a
+# root that has left the `unowned` lane (the usual result of acting) is
+# skipped by the lane check alone. Prints what it did; silent on a repeat.
+guide_stack_root() {
+  local line="$1" root head lane state members base fork route marker where
+  root=$(pr_stack_field "$line" root); head=$(pr_stack_field "$line" root_head)
+  lane=$(pr_stack_field "$line" lane); state=$(pr_stack_field "$line" root_state)
+  members=$(pr_stack_field "$line" members); base=$(pr_stack_field "$line" root_base)
+  fork=$(pr_stack_field "$line" fork)
+  [ -n "$root" ] && [ -n "$head" ] && [ -n "$state" ] || { echo "stack-root line unreadable — skipping"; return 0; }
+  # Who may act: an unowned root with any obstacle; a root already in a lane
+  # only for a draft (nobody in that lane un-drafts it). Anything else is
+  # held / frozen / external, or moving — and Champion's notice uses this same gate.
+  case "$lane" in
+    unowned) [ "$state" != ok ] || return 0 ;;
+    review|approved|changes-requested|claimed) case "$state" in *draft*) ;; *) return 0 ;; esac ;;
+    *) return 0 ;;
+  esac
+  marker="<!-- loom:guide-stack-root root=$root head=$head -->"
+  stack_root_has_marker "$root" "$marker" && { echo "stack root #$root already handled at this head"; return 0; }
+  [ "$fork" = 1 ] && { guide_stack_root_decide "$root" "$members" "$state" "act on a fork's branch ($base)"; return 0; }
+  case "$state" in
+    *draft*) gh pr ready "$root" 2>/dev/null || { guide_stack_root_decide "$root" "$members" "$state" "mark it ready (gh pr ready failed)"; return 0; } ;;
+  esac
+  if [ "$lane" != unowned ]; then
+    # Un-drafted; the lane already has its owner, so no label is written.
+    ./.loom/scripts/post-comment.sh "$root" --pr --body "$marker
+**Guide: stack root marked ready** — $members open PRs are stacked on #$root, which was still a draft in its \`$lane\` lane. It is ready for review now; the lane's owner continues from here and no label was changed."
+    "$GH_READ" --clear-cache
+    echo "stack root #$root: draft -> ready (lane $lane kept)"
+    return 0
+  fi
+  case "$state" in
+    *conflicting*)
+      route=$(loom-daemon park-record guide-conflict-route --base-ref "$base" 2>/dev/null)
+      if [ "$route" != enabled ]; then
+        guide_stack_root_decide "$root" "$members" "$state" "route it to Doctor (conflict routing answered: ${route:-nothing})"
+        return 0
+      fi
+      gh pr edit "$root" --add-label "loom:changes-requested" --add-label "loom:merge-conflict" \
+        || { guide_stack_root_decide "$root" "$members" "$state" "route it to Doctor (the label write failed)"; return 0; }
+      where="Doctor, with the conflict" ;;
+    *)
+      gh pr edit "$root" --add-label "loom:review-requested" \
+        || { guide_stack_root_decide "$root" "$members" "$state" "send it to review (the label write failed)"; return 0; }
+      where="review, root-first" ;;
+  esac
+  ./.loom/scripts/post-comment.sh "$root" --pr --body "$marker
+**Guide: stack root moved forward** — $members open PRs are stacked on #$root, which could not progress ($state). It is ready for review and goes to $where now; the chain lands bottom-up as \`merge-pr.sh\` retargets each base after its parent merges. Members need no action while the root is in review."
+  "$GH_READ" --clear-cache   # your own write must not be masked by your own cache
+  echo "stack root #$root: $state -> $where"
+}
+
+# The sweep: one resolver read, then one act per stranded chain. An
+# unanswered resolver (exit 5) prints nothing, so the cycle simply skips.
+guide_stack_roots() {
+  local line
+  loom-daemon forge pr-stack --roots 2>/dev/null | while IFS= read -r line; do guide_stack_root "$line"; done
+}
+```
 
 ### Awaiting-Revision Parks → Revise Path (#10936)
 
@@ -818,11 +1056,16 @@ and leaves **alone** anything that:
 
 ```bash
 awaiting_revision_park() {  # $1=body [$2=ISO time of latest loom:blocked label]; 0 = convertible
-  local body="$1" blocked_at="${2:-}" rec at a b
+  local body="$1" blocked_at="${2:-}" rec reason at a b
   rec=$(grep -E '^[[:space:]]*<!-- loom:park ' <<<"$body" | tail -1)
   [ -n "$rec" ] || return 1
   grep -qE 'Blocked by:[*_[:space:]]*\(unstated\)' <<<"$rec" || return 1  # any named ref => normal sweep
-  grep -qiE 'reason="[^"]*(awaiting[^"]*revision|awaiting[^"]*design epic)' <<<"$rec" || return 1
+  reason=$(sed -nE 's/.* reason="([^"]*)".*/\1/p' <<<"$rec")
+  # A bare revision request must stand alone: “awaiting revision <sha>” waits for a commit.
+  # The “revision of the <noun>” shape is end-anchored: “revision of the issue
+  # tracker config” (#15050) is an evidence wait, not a revise-path park.
+  grep -qiE '^[[:space:]]*awaiting[[:space:]]+((an?|the)[[:space:]]+)?revision[.!]?[[:space:]]*$' <<<"$reason" ||
+    grep -qiwE 'awaiting[[:space:]]+((an?|the)[[:space:]]+)?(((architect|proposal)[[:space:]]+revisions?|design[[:space:]]+epics?)|revisions?[[:space:]]+of[[:space:]]+(the|this)[[:space:]]+(proposal|scope|issue)[[:space:]]*[.!]?[[:space:]]*$)' <<<"$reason" || return 1
   if [ -n "$blocked_at" ]; then
     at=$(sed -nE 's/.* at=([^ ]+).*/\1/p' <<<"$rec")
     a=$(date -u -d "$at" +%s 2>/dev/null || date -u -j -f %Y-%m-%dT%H:%M:%SZ "$at" +%s 2>/dev/null) || return 1
@@ -907,16 +1150,21 @@ convert_awaiting_revision_parks() {
 ### Example Unblocking Flow
 
 ```bash
-# 1. Issue #963 has loom:blocked, body contains "Depends on #962"
-gh issue view 963 --json labels,body
+# 1. Blocked issue #963 has an ordinary dependency declaration, "Depends on #962".
+body=$(gh issue view 963 --json body --jq .body)
+deps=$(parse_dependencies "$body")  # deps is 962
 
-# 2. Check if #962 is closed
-gh issue view 962 --json state
-# → state: CLOSED ✓
+# 2. The dependency check in check_and_unblock verifies that all parsed refs resolved.
+resolve_dep_states "$deps"
+# → true on line 1, #962 on line 2
 
 # 3. Superseding-block gate (#4634): any linked PR still open and blocked?
 has_superseding_block 963
 # → false (no linked PR, or linked PR is merged/closed/not blocked)
+
+# 3b. Reason-only park gate (#16111): the body's newest park record is a
+#     `Blocked by: (unstated)` one (not `transient`) written AFTER the blocker
+#     records → hold; stay blocked, no label edit, no comment.
 
 # 4. Check whether #963 was approved before it was blocked
 was_previously_approved 963
@@ -939,6 +1187,13 @@ gh issue edit 963 --remove-label "loom:blocked" --add-label "loom:issue"
 # Counter-example (#7267: #6925 vs PR #7246): deps CLOSED, but #7246 is OPEN
 # with loom:operator and DIRTY → true → stay blocked, same as above.
 
+# Counter-example (#16111: 2am#8896): deps #8894/#8895 CLOSED, but the body's
+# newest park record is `Blocked by: (unstated) ... at=2026-11-30T14:08:37Z
+# reason="attended: telemetry store"`, written after the two blocker records
+# (10:09) → that reason-only record is the current hold → stay blocked, no
+# label edit, no comment; only a role or a human lifts it. Reverse the two
+# times and the older `(unstated)` record is a leftover (#14683): unblock.
+
 # A PR-side worked example (#8925's own #8314 shape) is in park-record.md's
 # "The unblock sweep's PR-side functions" section, alongside the three
 # functions it exercises.
@@ -956,7 +1211,8 @@ pr_state=$(gh pr view "$pr_number" --json state,mergedAt --jq '.state')
 
 ### When NOT to Unblock
 
-- If no parseable dependencies found → Skip (may need manual review)
+- If `parse_dependencies` prints nothing for an issue, skip only its
+  dependency-based unblock (#15528). Continue the other sweep checks above.
 - If any dependency is still OPEN → Keep blocked
 - **If a linked implementation PR is still OPEN with `loom:changes-requested`,
   `loom:blocked`, or `loom:operator` → Keep blocked, even if every
@@ -967,6 +1223,10 @@ pr_state=$(gh pr view "$pr_number" --json state,mergedAt --jq '.state')
   "CONFLICTING"` or `mergeStateStatus` in (`DIRTY`, `CONFLICTING`) → Keep
   blocked**, regardless of its labels (`has_superseding_block`, #7267) — a PR
   in that state cannot currently land no matter what
+- **If the body's newest park record is a non-transient `Blocked by:
+  (unstated)` one written after the resolved blocker records → Keep blocked**
+  (#16111) — that reason-only record is the current hold; the closed blockers
+  under it are history
 - If issue was blocked for non-dependency reasons → Check comments for context
 - **PR-side (#10937)**: a standing Champion hold (`loom-daemon champion-hold
   classify` → `state=champion-hold`) is a human evidence gate: never unblock it
@@ -1186,7 +1446,12 @@ at all.
 
 **Do not disable a guard, and do not reach for `python3`/another interpreter to
 write the file.** Get a managed worktree — the same thing every Builder works
-in — and write there:
+in — and write there. Inside that worktree, the file writes this phase cannot
+perform inline (`WORK_PLAN.md`'s receipt file and marker-region splice, whose
+`rm`/redirect/`mktemp` shapes on the variable-built `$DOCS_WT` path are denied
+before execution, #15219) are owned by `loom-daemon guide` verbs the code
+blocks below call with the literal `--docs-worktree "$DOCS_WT"` path: call the
+verb, never re-inline the write.
 
 ```bash
 # Run this AFTER Step 1's open-docs-PR check has decided not to return early,
@@ -1246,55 +1511,105 @@ work_log_max_issue() {
   { grep -oE 'Issue #[0-9]+' "$DOCS_WT/WORK_LOG.md" 2>/dev/null | grep -oE '[0-9]+'; echo 0; } | sort -rn | head -1
 }
 
-# Whether "PR #<N>" is already literally recorded in WORK_LOG.md as its own
-# bullet entry (#5516, anchoring fixed by #6087). The pattern is anchored to
-# the bullet lead-in (`^- \*\*PR #N\*\*`, no trailing-space requirement — a
-# genuine PR entry reads `- **PR #N**: <title>`, immediately followed by a
-# colon, not a space), not a bare `PR #[0-9]+` scan of the whole file — an
-# unanchored scan can false-match a PR number that only appears inside
-# ANOTHER entry's title text (e.g. "PR #550" mentioned in an issue title),
-# permanently and silently suppressing that PR's own entry. The literal `$1`
-# immediately followed by `\*\*` already rules out a longer recorded number
-# extending it (e.g. `$1=550` cannot match a recorded `#5501`, since the next
-# character after "550" in that line is "1", not "*"). This is the presence
-# check update_work_log() uses INSTEAD of a pure `.number > $last_pr`
-# comparison — see the #5516 comment at its call site for why number order
-# cannot be trusted as a proxy for "already recorded".
+# Whether "PR #<N>" is already literally recorded as its own bullet entry
+# anywhere in the work-docs set — the active WORK_LOG.md or a
+# `work_log/WORK_LOG_YYYY-MM.md` rotation archive (#5516, anchoring fixed by
+# #6087, archives added by #16197). The pattern is anchored to the bullet
+# lead-in (`^- \*\*PR #N\*\*`, no trailing-space requirement — a genuine PR
+# entry reads `- **PR #N**: <title>`, immediately followed by a colon, not a
+# space), not a bare `PR #[0-9]+` scan of the whole file — an unanchored scan
+# can false-match a PR number that only appears inside ANOTHER entry's title
+# text (e.g. "PR #550" mentioned in an issue title), permanently and silently
+# suppressing that PR's own entry. The literal `$1` immediately followed by
+# `\*\*` already rules out a longer recorded number extending it (e.g.
+# `$1=550` cannot match a recorded `#5501`, since the next character after
+# "550" in that line is "1", not "*"). This is the presence check
+# update_work_log() uses INSTEAD of a pure `.number > $last_pr` comparison —
+# see the #5516 comment at its call site for why number order cannot be
+# trusted as a proxy for "already recorded".
+#
+# The active file is read first, so the ordinary already-recorded case costs
+# the same single grep as before; only an active-file miss goes on to the
+# archives (see the invariant note below for why an archive hit is possible
+# at all). On a hit the helper also sets WORK_LOG_FOUND_IN to `active` or
+# `archive` (empty on a miss) so update_work_log() can log an archive-only
+# hit — a candidate dropped for that reason is rare, and worth a line.
 work_log_has_pr() {
-  grep -qE "^- \*\*PR #${1}\*\*" "$DOCS_WT/WORK_LOG.md" 2>/dev/null
+  WORK_LOG_FOUND_IN=""
+  local pattern="^- \*\*PR #${1}\*\*"
+  if grep -qE "$pattern" "$DOCS_WT/WORK_LOG.md" 2>/dev/null; then
+    WORK_LOG_FOUND_IN=active
+  elif grep -qE "$pattern" "$DOCS_WT"/$WORK_LOG_ARCHIVE_GLOB 2>/dev/null; then
+    WORK_LOG_FOUND_IN=archive
+  else
+    return 1
+  fi
 }
 
-# Whether "Issue #<N>" is already literally recorded in WORK_LOG.md as its
-# own bullet entry (#5539, mirroring work_log_has_pr()/#5516 above; anchoring
-# fixed by #6087). Same bullet-lead-in anchoring: `^- \*\*Issue #N\*\* `, not
-# a bare `Issue #[0-9]+` scan of the whole file — an unanchored scan can
-# false-match an issue number that only appears inside ANOTHER entry's title
-# text (e.g. issue #6058's own title containing the literal text
-# "Issue #5895"), permanently and silently suppressing that issue's own
-# entry. This is the presence check update_work_log() uses INSTEAD of a pure
-# `.number > $last_issue` comparison — see the #5539 comment at its call
-# site for why issue-close order cannot be trusted as a proxy for "already
-# recorded" any more than PR-merge order could.
+# Whether "Issue #<N>" is already literally recorded as its own bullet entry
+# anywhere in the work-docs set — the active WORK_LOG.md or a
+# `work_log/WORK_LOG_YYYY-MM.md` rotation archive (#5539, mirroring
+# work_log_has_pr()/#5516 above; anchoring fixed by #6087, archives added by
+# #16197). Same bullet-lead-in anchoring, not a bare `Issue #[0-9]+`
+# scan of the whole file — an unanchored scan can false-match an issue number
+# that only appears inside ANOTHER entry's title text (e.g. issue #6058's own
+# title containing the literal text "Issue #5895"), permanently and silently
+# suppressing that issue's own entry. The pattern anchors on whichever text
+# follows the number (#15820), because a closed-issue bullet is written in
+# two spellings and this check used to recognise only the first:
+#   - **Issue #N** (closed): Title    (the write format documented below)
+#   - **Issue #N (closed)**: Title    (also written by real ticks)
+# Recognising only the first read every second-spelling bullet as "absent",
+# so the next tick re-appended it as a duplicate. Either alternative must
+# start immediately after `$1`, which still rules out a longer recorded
+# number (asking for `1302` cannot match `#13021`) and keeps the title-text
+# protection above. The title text is never part of the pattern, so the
+# withheld-title row `- **Issue #N** (closed): [title redacted]` (#16151)
+# counts as recorded exactly like a verbatim one — the issue is not
+# re-evaluated on the next tick. This is the presence check update_work_log()
+# uses INSTEAD of a pure `.number > $last_issue` comparison — see the #5539
+# comment at its call site for why issue-close order cannot be trusted as a
+# proxy for "already recorded" any more than PR-merge order could.
+#
+# Active file first, then the archives; sets WORK_LOG_FOUND_IN exactly as
+# work_log_has_pr() above does. The archive read is what makes a RE-CLOSED
+# issue safe (#16197): GitHub's `closed:` qualifier follows the latest close,
+# so a reopen-then-close puts the issue back inside the lookback window while
+# the row written for its first close has already rotated out.
 work_log_has_issue() {
-  grep -qE "^- \*\*Issue #${1}\*\* " "$DOCS_WT/WORK_LOG.md" 2>/dev/null
+  WORK_LOG_FOUND_IN=""
+  local pattern="^- \*\*Issue #${1}(\*\* | \(closed\)\*\*:)"
+  if grep -qE "$pattern" "$DOCS_WT/WORK_LOG.md" 2>/dev/null; then
+    WORK_LOG_FOUND_IN=active
+  elif grep -qE "$pattern" "$DOCS_WT"/$WORK_LOG_ARCHIVE_GLOB 2>/dev/null; then
+    WORK_LOG_FOUND_IN=archive
+  else
+    return 1
+  fi
 }
 
-# Lookback-versus-rotation-floor invariant (#12634, slice 2 of #12589). The two
-# presence checks above read ONLY the active `$DOCS_WT/WORK_LOG.md`, and
+# Lookback-versus-rotation-floor invariant (#12634, slice 2 of #12589).
 # `update_work_log()` re-queries the last `WORK_LOG_LOOKBACK_DAYS` days of
-# merged PRs / closed issues every tick. Rotation (Step 2b) moves whole-day
-# sections into `work_log/WORK_LOG_YYYY-MM.md`, where these checks cannot see
-# them. That is safe ONLY while the rotation cutoff is older than the lookback:
-# every candidate the query can return then still has its entry in the active
-# file. If the lookback grows (or the cutoff shrinks) past that, an archived
-# entry is re-appended as a duplicate. Rather than also grepping the archives
-# on every tick (more I/O, and it would hide the drift instead of failing
-# safe), `rotate_work_log()` asserts the invariant and SKIPS rotation with a
-# logged warning when it does not hold. `update_work_log()` derives `since`
-# from WORK_LOG_LOOKBACK_DAYS, so the assertion tracks the real lookback.
+# merged PRs / closed issues every tick, and rotation (Step 2b) moves whole-day
+# sections into `work_log/WORK_LOG_YYYY-MM.md`. A cutoff older than the
+# lookback keeps every first-time candidate's entry in the active file, which
+# is why the two presence checks above read the active file FIRST. That
+# ordering cannot cover a re-closed issue (#16197): `closed:` follows the
+# latest close, so the candidate is back in the window while its row sits in
+# an archive — hence the archive fallback in the checks, which answers
+# "recorded anywhere in the set". `rotate_work_log()` still asserts the cutoff
+# and SKIPS rotation with a logged warning when it does not hold, so
+# lookback/floor drift stays visible instead of being quietly absorbed.
+# `update_work_log()` derives `since` from WORK_LOG_LOOKBACK_DAYS, so the
+# assertion tracks the real lookback.
 WORK_LOG_LOOKBACK_DAYS=30
 WORK_LOG_ROTATE_OLDER_THAN_DAYS=60   # `work-docs archive` default; the verb itself refuses < 45
 WORK_LOG_ROTATE_MARGIN_DAYS=15       # required headroom of the cutoff over the lookback
+
+# Exact archive pattern from the layout doc — the files the two presence
+# checks above fall back to, and the ones `create_docs_pr()` stages one file
+# at a time (Step 2b); NEVER widen it to `work_log/` or `git add -A`.
+WORK_LOG_ARCHIVE_GLOB='work_log/WORK_LOG_[0-9][0-9][0-9][0-9]-[0-9][0-9].md'
 ```
 
 Read them from `$DOCS_WT` (a fresh checkout of `origin/<default-branch>`), not
@@ -1369,19 +1684,65 @@ fi
 # eventually-consistent — it can (and, per #7352/#7353, does) return a stale
 # "no open PR" result for several minutes after another host's PR actually
 # landed, which is exactly the byte-identical-duplicate-PR race this guard
-# exists to prevent. Filtering client-side on `headRefName` against a plain
-# `pr list --state open` reads the same non-search-indexed Pulls List API
+# exists to prevent. Filtering client-side on the head branch against a plain
+# open-pulls listing (`gh api repos/{owner}/{repo}/pulls?state=open`, the
+# primary Pulls List API) reads the same non-search-indexed store
 # `gh pr create`/`gh pr merge` write to, so a just-created PR is visible
-# immediately with no index-propagation delay. `--limit 100` is deliberately
-# generous relative to this repo's typical open-PR count (~20-30) so a
-# transient backlog spike can't push the docs PR below the page size and
-# reintroduce a different kind of false-empty result.
+# immediately with no index-propagation delay.
+#
+# #15841 BUG, DO NOT REINTRODUCE: both guards used to read that listing with
+# a hard-coded `--limit 100`, i.e. PAGE ONE ONLY. A docs branch sitting at
+# rank 101 or lower (a busy repo carries hundreds of open PRs) was invisible
+# to Step 1 AND to Step 5's recheck, so both answered "no docs PR open" and a
+# second host's tick opened a duplicate. Never go back to a fixed `--limit`
+# here: it can only ever prove absence for the first N rows.
+#
+# find_open_docs_pr <gh-command>
+#   Prints the number of the first open PR whose head branch starts with
+#   `docs/guide-update`, and stops paging the moment it finds one. Prints
+#   nothing and exits 0 ONLY after a match-free read of the last page (a page
+#   shorter than the page size) — that, and only that, is "no docs PR open".
+#   Exits 1 with nothing printed when ANY page fails to read: an unread page
+#   is "unknown", never "absent", and callers must defer rather than risk a
+#   duplicate. One helper for BOTH steps, so Step 5's recheck is literally the
+#   check Step 1 ran: Step 5's fence re-states this very definition, byte
+#   for byte (#15863 -- the steps run in separate shells, so neither call
+#   site may depend on the other's), and test-guide-docs-pr-race.sh extracts
+#   both copies and fails if they drift. `<gh-command>` is `$GH_READ` here
+#   (a cached read is fine: the lock still serializes concurrent ticks, and
+#   each page is its own request, so the cache keys per page) and a bare
+#   `gh` at Step 5 — see the #5615 note there for why that one must be
+#   uncached.
+find_open_docs_pr() {
+  local gh_cmd="$1" page=1 page_json match count
+  while :; do
+    if ! page_json="$("$gh_cmd" api "repos/{owner}/{repo}/pulls?state=open&per_page=100&page=$page")"; then
+      return 1
+    fi
+    match="$(jq -r '[.[] | select(.head.ref | startswith("docs/guide-update")) | .number][0] // empty' <<<"$page_json" 2>/dev/null)" || return 1
+    if [ -n "$match" ]; then
+      echo "$match"
+      return 0
+    fi
+    count="$(jq 'length' <<<"$page_json" 2>/dev/null)" || return 1
+    case "$count" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$count" -lt 100 ] && return 0
+    page=$((page + 1))
+  done
+}
 # This check runs INSIDE the lock now, but it is not redundant with it: the
 # lock closes the race between two CONCURRENT ticks, while this check is what
 # makes a docs PR left open from a PRIOR (non-racing) tick — whose lock was
 # already released once its `gh pr create` succeeded — still cause the next
 # tick to skip.
-OPEN_DOCS_PR=$("$GH_READ" pr list --state open --limit 100 --json number,headRefName --jq '[.[] | select(.headRefName | startswith("docs/guide-update"))][0].number // empty')
+# A read that did not complete is NOT "no docs PR open": defer the phase
+# (and release the lock — there is nothing left for this tick to do) rather
+# than let a page that failed to load stand in for an empty listing.
+if ! OPEN_DOCS_PR="$(find_open_docs_pr "$GH_READ")"; then
+  echo "Could not read the whole open-PR listing to check for an existing docs PR (a page failed). Deferring document maintenance this tick rather than risk a duplicate docs PR."
+  ./.loom/scripts/docs-guide-lock.sh release
+  return
+fi
 
 if [ -n "$OPEN_DOCS_PR" ]; then
   # #13897: this skip used to be unconditional-AND-silent — one red or
@@ -1416,6 +1777,8 @@ fi
 ```
 
 If a docs PR is already open, **skip the entire document maintenance phase** to prevent PR accumulation (and release the lock — there is nothing left for this tick to do). The skip is unconditional — even an unmergeable PR keeps the phase skipped (#5615: one docs PR at a time) — but #13897 makes it **mergeability-aware in what it prints**: when the open PR reports `CONFLICTING`/`DIRTY` (git-conflicted on either forge), `mergeable=false`, or `UNSTABLE` (checks failing), the skip is announced with a loud per-tick `WARNING` naming the PR number and its merge state, so a wedged docs PR cannot stall document maintenance *silently*. `UNKNOWN`, a blocked-but-mergeable PR (the normal awaiting-Judge-review state), or a failed state read all yield the plain one-line skip: missing data is never a warning, and never a second PR.
+
+**The listing read itself is paged and fail-closed (#15841).** `find_open_docs_pr()` walks the open-pulls listing 100 rows at a time until it meets a `docs/guide-update` head or a last page shorter than that — only a match-free read of the last page is "no docs PR open". It used to stop at `--limit 100`, so a docs PR at rank 101 or lower was invisible to both this check and Step 5's recheck, and a busy repo collected duplicate docs PRs. If **any** page fails to load, the helper prints nothing and returns 1, and this step **defers the phase and releases the lock** — an unread page is "unknown", never "absent", and never license to open a PR.
 
 **#6327 CORRECTED UNDERSTANDING, DO NOT RE-LITIGATE:** issue #6327 was filed
 observing N-host duplicate `docs: Guide document maintenance update` PRs and
@@ -1454,7 +1817,7 @@ write immediately regardless of the window (see "WORK_LOG debounce" in
 
 **First creation (#14009).** If `$DOCS_WT/WORK_LOG.md` does not exist (the
 repo has never tracked it — presence, not recency), this pass **creates it
-without asking**: write the standard preamble and `## Archives` index shape
+without asking**: write the standard preamble, `## Archives` index and `## Entries` heading shape
 (mirror the WORK_LOG.md template in `defaults/.claude/commands/loom/imagine.md`)
 followed by this tick's entries. Creation itself bypasses the debounce and
 min-entries gates below — a first creation with nothing to record yet is
@@ -1462,7 +1825,45 @@ still a create (the file starts as preamble plus an empty current day), never
 a defer. See "WORK_PLAN.md vs a hand-written ROADMAP.md", rule 2.
 
 **Redact host identifiers, even quoting a title** — that is how 127 leaked
-into this public repo (#8589); the CI scrub job fails on the next one.
+into this public repo (#8589); the CI scrub job fails on the next one. When
+a closed issue's title cannot be published under that rule, **record the
+issue anyway, with its title withheld (#16151)** — never drop the row. A
+dropped row left the closure out of the history file, and every later tick
+re-discovered the issue, decided to omit it again, and reported the omission
+again: nothing recorded the decision, so it never ended. Put the issue's
+number in `WORK_LOG_WITHHELD_TITLES` (space-separated) in the shell that
+runs `update_work_log()`, and `compose_work_log_delta()` renders that issue
+as the one fixed row
+
+```
+- **Issue #N** (closed): [title redacted]
+```
+
+— its number and closed state, no text from the title. The provenance gate
+and Judge's docs-only fast path both accept exactly that literal for a real
+closed issue of `$GUIDE_REPO` (and refuse it for anything else), and the
+next tick's `work_log_has_issue` sees the row as recorded. Never write a
+paraphrase or a free-text description in place of the title, and never the
+withheld title itself: only the exact literal is mechanically verifiable.
+Whether a title is withheld stays this rule's call — nothing detects it for
+you; an unset or empty list renders every title verbatim.
+
+**Provenance gate (#13760).** Before anything is written, the tick composes the
+exact canonical lines it would publish (`compose_work_log_delta`, from the
+verified candidates only) and verifies every one against the pinned repo
+(`verify_work_log_provenance`): the number must exist in `$GUIDE_REPO`, with
+the matching kind (merged PR vs closed issue), under exactly the emitted
+title — or the one withheld-title literal above, for a closed issue listed in
+`WORK_LOG_WITHHELD_TITLES`. A foreign listing, a missing item, a wrong kind,
+a mismatched title, or an unreadable lookup refuses the **whole** delta (fail
+closed, no partial writes) and names the offending entry on stderr — a Guide
+backfill once wrote another repository's merged history into a consumer
+repo's WORK_LOG.md (sg13g2-vco#311), and Judge's docs-only fast path approved
+the file-name shape without reading the content. Judge re-checks the same
+records independently from the PR diff (see
+`judge-docs-only-fast-path.md`, #13760); this gate stops the bad delta one
+step earlier, before the PR exists. Zero new entries skips the gate trivially
+(a no-op tick stays a no-op).
 
 ```bash
 # #5454 BUG, DO NOT REINTRODUCE: this phase's OWN merged PRs must never count as
@@ -1738,6 +2139,149 @@ docs_maintenance_skipped() {
     .loom/config.json 2>/dev/null | grep -Fxq -- "$1"
 }
 
+# #13760: the exact canonical lines this tick publishes, composed mechanically
+# from the verified candidate arrays ($new_prs / $new_issues) — the same text
+# verify_work_log_provenance() gates below and the pass then writes verbatim.
+# Grouping by date happens at write time; the gate needs only the lines
+# themselves. Entry format is the renderer's: `- **PR #N**: Title` and
+# `- **Issue #N** (closed): Title`.
+#
+# #16151 WITHHELD TITLES: $3 (optional) is a space-separated list of closed
+# issue numbers whose title must not be published (the #8589 redaction rule
+# in Step 2; update_work_log() passes $WORK_LOG_WITHHELD_TITLES). Each listed
+# issue is rendered as the ONE fixed row carrying the literal
+# `[title redacted]` in place of the title —
+# `- **Issue #N** (closed): [title redacted]` — never a paraphrase, so the
+# closure is still recorded (number and state, no text from the title)
+# instead of the whole row being dropped and re-decided every tick. PR rows
+# never take it. An absent or empty $3 renders every title verbatim.
+# REDACTION LOCKSTEP: the literal below is the ONLY text
+# verify_work_log_provenance() accepts in place of a closed issue's title,
+# and the same literal Judge's docs_only_fast_path_worklog_check()
+# (judge-docs-only-fast-path.md) accepts — change all three together.
+compose_work_log_delta() {
+  local prs="$1" issues="$2" withheld="${3:-}"
+  printf '%s\n' "$prs" | jq -r '.[] | "- **PR #\(.number)**: \(.title)"'
+  printf '%s\n' "$issues" | jq -r --arg withheld " $withheld " '.[]
+    | . as $i
+    | if ($withheld | split(" ") | index($i.number | tostring)) != null
+      then "- **Issue #\($i.number)** (closed): [title redacted]"
+      else "- **Issue #\($i.number)** (closed): \($i.title)" end'
+}
+
+# #13760 PROVENANCE GATE, DO NOT REMOVE: a Guide backfill once wrote another
+# repository's merged history into WORK_LOG.md (sg13g2-vco#311 carried 61
+# entries above that repo's highest number, verbatim titles from
+# sg13g2-comparator). Every canonical entry line in $1 — the exact lines this
+# tick is about to publish — must match the pinned repo's own forge state:
+# the number must exist there, with the right kind (merged PR vs issue), in
+# the right state (a PR merged, an issue closed), under exactly the title the
+# renderer emits. A foreign listing's numbers can all exist under unrelated
+# titles, so existence alone is NOT enough; a wrong kind (an issue recorded as
+# a PR), a wrong state (an open PR, an open issue), and a title mismatch fail
+# the same way. An unreadable item fails closed. One
+# foreign/missing/wrong-kind/wrong-state/mismatched entry refuses the WHOLE
+# delta (no partial writes). Distinct numbers are READ once each, but every
+# record is VERIFIED: a repeated number's later records (a duplicate with a
+# different title or kind included) are checked against the cached fetch, not
+# skipped. Zero entries passes (nothing to verify — a no-op tick).
+#
+# TITLE ESCAPING LOCKSTEP: the renderer emits titles verbatim from the
+# listing JSON's `.title`, so this gate compares verbatim too. The ONE
+# exception is the withheld-title literal below (#16151). If the renderer
+# ever applies any other escaping or redaction, the SAME transformation must
+# be applied here in the same change — an unmirrored escaping fails closed
+# and WORK_LOG.md stops updating.
+#
+# WITHHELD TITLES (#16151): a closed issue whose title must not be published
+# (the #8589 host-identifier rule) is recorded by compose_work_log_delta()
+# as the one fixed row `- **Issue #N** (closed): [title redacted]` instead of
+# being dropped — a dropped row left the closure unrecorded and was
+# re-decided every tick. This gate accepts that literal IN PLACE OF the title
+# for an ISSUE record only, and only after the same number/kind/state checks
+# as a verbatim row: the number must be a real closed issue of $GUIDE_REPO.
+# Nothing else stands in for a title: the literal with any trailing text, a
+# paraphrase, or a free-text description is simply not the forge title and is
+# refused as a title mismatch, and a PR row carrying it is refused the same
+# way (PR titles are out of scope, #16151). No title text is present in the
+# row, so there is nothing of the withheld title to compare — or to leak.
+#
+# REPOSITORY METADATA CANNOT OVERRIDE THE TARGET BINDING: if an entry itself
+# names a repository (`owner/other#N` qualifier), that identity must be the
+# pinned `$GUIDE_REPO` — refused even when the number and title coincide with
+# a real target item.
+verify_work_log_provenance() {
+  local delta="$1" line body mid num stated kind rest got got_title got_is_pr got_state got_merged bad=0
+  local -A fetched=()
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    case "$line" in
+      "- **PR "*) kind=pr ;;
+      "- **Issue "*) kind=issue ;;
+      *) continue ;;
+    esac
+    body="${line#- **}"
+    mid="${body#* }"; mid="${mid%%\*\**}"
+    num="${mid##*\#}"
+    case "$num" in
+      ''|*[!0-9]*) echo "provenance: unparseable WORK_LOG entry: $line" >&2; bad=1; continue ;;
+    esac
+    stated="${mid%%#*}"; stated="${stated%/}"
+    if [ -n "$stated" ] && [ "$stated" != "$GUIDE_REPO" ]; then
+      echo "provenance: entry claims repository $stated, not the pinned $GUIDE_REPO: $line" >&2
+      bad=1; continue
+    fi
+    # One forge read per DISTINCT number, cached as the fetched tuple; every
+    # record for that number — including a later duplicate with a different
+    # title or kind — is still verified against the cached tuple (#14532).
+    # $GH_READ (the 30 s-TTL cache) is deliberate here, unlike judge.md's
+    # live reads: the cache key includes the repo path, so it cannot cross
+    # repositories, and the read doubles as the per-number dedup.
+    if [ -z "${fetched[$num]:-}" ]; then
+      got="$("$GH_READ" api "repos/$GUIDE_REPO/issues/$num" --jq '"\(.title)\t\(.pull_request != null)\t\(.state)\t\((.pull_request.merged_at != null))"' 2>/dev/null)" || got=""
+      if [ -z "$got" ]; then
+        echo "provenance: cannot fetch #$num from $GUIDE_REPO" >&2; bad=1; continue
+      fi
+      fetched[$num]="$got"
+    fi
+    got="${fetched[$num]}"
+    IFS=$'\t' read -r got_title got_is_pr got_state got_merged <<<"$got"
+    if [ "$kind" = pr ]; then
+      rest="${body#*\*\*: }"
+      if [ "$got_is_pr" != "true" ]; then
+        echo "provenance: #$num in $GUIDE_REPO is not a PR but the entry records one: $line" >&2
+        bad=1; continue
+      fi
+      if [ "$got_merged" != "true" ]; then
+        echo "provenance: #$num in $GUIDE_REPO is not a merged PR (open or closed unmerged) but the entry records one: $line" >&2
+        bad=1; continue
+      fi
+    else
+      rest="${body#*\*\* }"; rest="${rest#*\(closed\): }"
+      if [ "$got_is_pr" != "false" ]; then
+        echo "provenance: #$num in $GUIDE_REPO is not an issue but the entry records one: $line" >&2
+        bad=1; continue
+      fi
+      if [ "$got_state" != "closed" ]; then
+        echo "provenance: #$num in $GUIDE_REPO is not closed but the entry records a closed issue: $line" >&2
+        bad=1; continue
+      fi
+    fi
+    # #16151: the withheld-title literal replaces a CLOSED ISSUE's title; the
+    # number/kind/state checks above already ran for this row, and no title
+    # text is present to compare. Anything else falls through to the verbatim
+    # comparison below.
+    if [ "$kind" = issue ] && [ "$rest" = '[title redacted]' ]; then
+      continue
+    fi
+    if [ "$rest" != "$got_title" ]; then
+      echo "provenance: #$num title mismatch in $GUIDE_REPO (entry '$rest', forge '$got_title')" >&2
+      bad=1
+    fi
+  done < <(printf '%s\n' "$delta")
+  return "$bad"
+}
+
 update_work_log() {
   # #14116: a repo that opted out of WORK_LOG.md via
   # `guide.docsMaintenance.skipDocs` gets no create and no update, so return
@@ -1797,7 +2341,8 @@ update_work_log() {
     | jq -c "[.[] | select(($GUIDE_DOCS_PR_EXCLUDE) | not)] | sort_by(.mergedAt) | reverse")
 
   # Presence check (#5516 fix): keep a candidate only if "PR #<N>" is not
-  # already literally recorded in WORK_LOG.md — not whether its number is
+  # already literally recorded anywhere in the work-docs set (the active
+  # WORK_LOG.md or a `work_log/` archive, #16197) — not whether its number is
   # above some watermark. This correctly KEEPS an out-of-order PR whose
   # number is below every previously-recorded PR but was itself never
   # written, and correctly DROPS anything (in or out of order, including
@@ -1809,6 +2354,10 @@ update_work_log() {
     n=$(printf '%s' "$pr_json" | jq -r '.number')
     if ! work_log_has_pr "$n"; then
       new_prs=$(printf '%s\n' "$new_prs" | jq -c --argjson pr "$pr_json" '. + [$pr]')
+    elif [ "$WORK_LOG_FOUND_IN" = archive ]; then
+      # Recorded only in a rotated-out archive (#16197). Not re-appended; the
+      # active-file hit is the ordinary already-recorded case and stays silent.
+      echo "WORK_LOG: PR #$n is already recorded in a work_log/ archive; not re-appending."
     fi
   done < <(printf '%s\n' "$candidate_prs" | jq -c '.[]')
 
@@ -1847,8 +2396,9 @@ update_work_log() {
   candidate_issues=$(fetch_closed_issues_complete "$since" "" | jq -c 'sort_by(.closedAt) | reverse')
 
   # Presence check (#5539 fix, mirroring #5516's work_log_has_pr): keep a
-  # candidate only if "Issue #<N>" is not already literally recorded in
-  # WORK_LOG.md — not whether its number is above some watermark. This
+  # candidate only if "Issue #<N>" is not already literally recorded
+  # anywhere in the work-docs set (the active WORK_LOG.md or a `work_log/`
+  # archive, #16197) — not whether its number is above some watermark. This
   # correctly KEEPS an out-of-order issue whose number is below every
   # previously-recorded issue but was itself never written, and correctly
   # DROPS anything (in or out of order) that a prior tick already recorded.
@@ -1859,6 +2409,12 @@ update_work_log() {
     n=$(printf '%s' "$issue_json" | jq -r '.number')
     if ! work_log_has_issue "$n"; then
       new_issues=$(printf '%s\n' "$new_issues" | jq -c --argjson issue "$issue_json" '. + [$issue]')
+    elif [ "$WORK_LOG_FOUND_IN" = archive ]; then
+      # Recorded only in a rotated-out archive (#16197): a re-closed issue
+      # whose latest close is inside the lookback but whose first close's row
+      # has already been rotated out. Not re-appended — a second row here is
+      # exactly what wedges `rotate_work_log()`'s conservation dry run.
+      echo "WORK_LOG: issue #$n is already recorded in a work_log/ archive; not re-appending."
     fi
   done < <(printf '%s\n' "$candidate_issues" | jq -c '.[]')
 
@@ -1971,14 +2527,37 @@ update_work_log() {
     fi
   fi
 
+  # #13760 PROVENANCE GATE, DO NOT REMOVE: before anything can be written,
+  # compose the exact canonical lines this tick would publish and verify every
+  # reference against the pinned repo — the number exists there, the kind
+  # matches, the title matches (or the row is the withheld-title literal for
+  # a closed issue listed in $WORK_LOG_WITHHELD_TITLES, #16151) — mirroring
+  # the same gate Judge applies independently to the resulting docs PR. Any
+  # foreign/missing/wrong-kind/mismatched/unreadable entry refuses the WHOLE
+  # delta (fail closed, no partial writes) and names it on stderr; write ONLY
+  # the verified lines.
+  local delta
+  delta="$(compose_work_log_delta "$new_prs" "$new_issues" "${WORK_LOG_WITHHELD_TITLES:-}")"
+  if ! verify_work_log_provenance "$delta"; then
+    echo "WORK_LOG.md NOT written: provenance check failed (fail closed) — see the provenance: lines above for the offending entries." >&2
+    return 1
+  fi
+
   # Group entries by date and prepend them to "$DOCS_WT/WORK_LOG.md" (below the
-  # header/comment block, above the newest existing `### ` section).
+  # header/comment block and `## Archives` index, under the `## Entries`
+  # heading, above the newest existing `### ` section; when a file has no
+  # `## Entries` heading, add one after the index first (#15271)).
   # Format: ### YYYY-MM-DD
   #         - **PR #N**: Title
   #         - **Issue #N** (closed): Title
+  #         - **Issue #N** (closed): [title redacted]   (withheld title, #16151)
   #
-  # Append ONLY what is in `$new_prs` / `$new_issues` — never hand-add a docs
-  # PR the filter above removed, and never "helpfully" log this tick's own PR.
+  # Append ONLY the verified delta above — the exact lines
+  # `compose_work_log_delta` produced and `verify_work_log_provenance` passed
+  # — never hand-add a docs PR the filter above removed, and never "helpfully"
+  # log this tick's own PR. A withheld-title row is written exactly as
+  # composed — the literal and nothing after it, never the title — and never
+  # dropped: the row IS the record of the closure.
   #
   # Write with the Edit/Write tool against the ABSOLUTE "$DOCS_WT/WORK_LOG.md"
   # path — a repo-relative `WORK_LOG.md` resolves to the main checkout and is
@@ -1987,7 +2566,8 @@ update_work_log() {
   # No side-car state to update: the newly-written entries themselves are
   # what the next tick reads back from WORK_LOG.md — PR filtering via the
   # `work_log_has_pr` presence check (#5516), issue filtering via the
-  # `work_log_has_issue` presence check (#5539). Excluded docs PRs are simply
+  # `work_log_has_issue` presence check (#5539), which a `[title redacted]`
+  # row satisfies like any other. Excluded docs PRs are simply
   # never written, so they are re-queried and re-filtered every tick no
   # matter how long they sit outside WORK_LOG.md — harmless either way.
 
@@ -2013,7 +2593,12 @@ eligible Guide pass. WORK_PLAN keeps its independent publication window.
 - **PR #1803**: Fix Rust clippy errors across loom-daemon and loom-api
 - **PR #1780**: Fix biome lint errors across quickstarts and src/lib
 - **Issue #1770** (closed): Stale heartbeat messages from previous phase
+- **Issue #1769** (closed): [title redacted]
 ```
+
+The last row is the withheld-title shape (#16151): the exact literal and
+nothing after it, written in place of a closed issue's title that must not be
+published — never instead of the row.
 
 ### Step 2b: Rotate WORK_LOG.md Into Archives (#12634)
 
@@ -2023,9 +2608,9 @@ Keeps the active `WORK_LOG.md` short by running `loom-daemon work-docs archive`
 bundled docs PR as everything else: it never opens a PR of its own.
 
 ```bash
-# Exact archive pattern from the layout doc. Staged by `create_docs_pr()` one
-# file at a time; NEVER widen it to `work_log/` or `git add -A`.
-WORK_LOG_ARCHIVE_GLOB='work_log/WORK_LOG_[0-9][0-9][0-9][0-9]-[0-9][0-9].md'
+# WORK_LOG_ARCHIVE_GLOB is defined with the other WORK_LOG_* constants in Step
+# 2 (the presence checks there read the archives too, #16197); it is in scope
+# here because the step-2 block ran first.
 
 # $1 = 1 when update_work_log() wrote entries this tick (it returned 0), else 0.
 # Returns 0 only when it moved sections; every other path leaves $DOCS_WT as it was.
@@ -2036,8 +2621,10 @@ rotate_work_log() {
   docs_maintenance_skipped WORK_LOG.md && return 1
 
   # Fail-safe invariant (see the note above work_log_has_pr()): the cutoff must
-  # stay older than the lookback by the margin, or archived entries would be
-  # re-appended by update_work_log(). Skip loudly, never rotate.
+  # stay older than the lookback by the margin. The presence checks also read
+  # the archives (#16197), so a drift no longer re-appends archived entries,
+  # but it still means the active file no longer covers the lookback — skip
+  # loudly, never rotate, so the drift is seen and fixed rather than absorbed.
   if [ "$WORK_LOG_ROTATE_OLDER_THAN_DAYS" -lt $(( WORK_LOG_LOOKBACK_DAYS + WORK_LOG_ROTATE_MARGIN_DAYS )) ]; then
     echo "WARNING: WORK_LOG rotation skipped: cutoff ${WORK_LOG_ROTATE_OLDER_THAN_DAYS}d is not at least ${WORK_LOG_ROTATE_MARGIN_DAYS}d older than the ${WORK_LOG_LOOKBACK_DAYS}d lookback (would re-append archived entries)." >&2
     return 1
@@ -2109,6 +2696,16 @@ The generated region of `WORK_PLAN.md` is delimited by
 `<!-- guide:plan-body:start -->` / `<!-- guide:plan-body:end -->`. **Everything
 between those markers is machine-generated and is overwritten wholesale; nothing
 else in the file is touched.**
+
+**Never-list (#16436) — the region is rendered, never written.**
+`loom-daemon guide work-plan-splice` is internal to `update_work_plan()`: the
+tick calls `update_work_plan()`, never the verb by hand, and the verb's only
+permitted input is `render_plan_body()`'s output — never a hand-written region,
+however faithfully it imitates the section shapes (a 2026-11-28 tick did
+exactly that, then hand-typed a `written` receipt with no render-hash: the
+#15220 gate refused the fast path, and a two-file docs diff paid a full review
+for a region nobody could verify). A region that looks stale or oddly shaped is
+a reason to run `update_work_plan()`, not to write over it.
 
 **First creation (#14009).** If `$DOCS_WT/WORK_PLAN.md` does not exist, this
 pass **creates it without asking** — create-by-default, never defer (see
@@ -2252,6 +2849,110 @@ last_work_plan_write_epoch() {
 ```
 
 ```bash
+# #14785 open-PR linkage — the Guide-side mirror of native Builder
+# admission's OPEN_PR leg (`loom-daemon forge check-claim`: the closes-graph
+# ∪ #6216 timeline phrase probe, plus leg 0's exact-branch match in
+# worktree_ops/linked_pr_listing.rs). Reads the open-PR inventory JSON on
+# stdin and emits ONE sorted JSON array of (linked issue, linking PR) rows:
+# {"issue":N,"pr":P,"stage":S}.
+#
+# An open PR is linked to issue N when
+#   - it is in N's closes-graph (`closingIssuesReferences`), or
+#   - its body references N with a #6216 linking phrase — Closes/Fixes/
+#     Resolves #N, Part of #N, Contributes to #N: case-insensitive,
+#     tolerant of markdown emphasis/colon between phrase and #N,
+#     word-bounded on both sides. A bare "#N" mention is NOT a link
+#     (#8940), and neither is `Part of Epic #N` — the one bounded `Epic`
+#     word makes the reference name the issue's PARENT (b89d38d1e's rule),
+#     and the native phrase filter rejects it the same way, or
+#   - its head is the exact Builder branch `feature/issue-N` in this
+#     repository (`worktree_ops::naming::BRANCH_PREFIX`); a
+#     cross-repository (fork) PR's head is never this repo's builder branch.
+# The scan pattern is the jq/Oniguruma rendering of the Rust
+# `LINKAGE_PHRASE` constant (worktree_ops/gh.rs, `[[:space:]]` for `\s`);
+# test-guide-work-plan-ready-open-pr-exclude.sh pins the two in lockstep so
+# they cannot drift apart.
+#
+# `stage` summarizes the PR's own state for the listing section, in this
+# precedence: held (`loom:operator`/`loom:blocked`) > approved (`loom:pr`)
+# > in review (`loom:review-requested`) > draft (`isDraft`) > unlabeled.
+open_pr_linkage_rows() {
+  jq -c '
+    [ .[] | . as $pr |
+      [ ($pr.closingIssuesReferences // [])[].number // empty,
+        (($pr.body // "")
+          | [scan("(?i)(?:^|[^0-9A-Za-z])(?:(clos(?:e|es|ed)|fix(?:es|ed)?|resolv(?:e|es|ed))|(part[[:space:]]+of|contributes[[:space:]]+to))[*_:[:space:]]*#([0-9]+)")]
+          | .[] | .[2] | select(. != null)
+          | select(startswith("0") | not) | tonumber),
+        (if ($pr.isCrossRepository // false) then empty
+         else ($pr.headRefName // "")
+              | select(test("^feature/issue-[0-9]+$"))
+              | sub("^feature/issue-"; "")
+              | select(startswith("0") | not) | tonumber
+         end) ]
+      | unique | .[]
+      | {issue: ., pr: $pr.number,
+         stage: (if any($pr.labels[]?.name; . == "loom:operator" or . == "loom:blocked") then "held"
+                 elif any($pr.labels[]?.name; . == "loom:pr") then "approved"
+                 elif any($pr.labels[]?.name; . == "loom:review-requested") then "in review"
+                 elif ($pr.isDraft // false) then "draft"
+                 else "unlabeled" end)} ]
+    | sort_by(.issue, .pr)'
+}
+
+# #14785: the ` — open PR #8001 (approved), #8004 (draft)` suffix the
+# "Issues with Open PRs (Not Dispatchable)" section renders for issue $1,
+# from the open_pr_linkage_rows() array on stdin. Empty output when nothing
+# links $1. PR-number-sorted, so the section is deterministic (#6993).
+# Called by BOTH render_plan_body() and verify_plan_provenance() — one
+# definition, so the gate cannot drift from the render (#13384 discipline).
+open_pr_annotation() {
+  jq -r --argjson n "$1" '
+    [ .[] | select(.issue == $n) ] | sort_by(.pr)
+    | if length == 0 then empty
+      else " — open PR" + (if length > 1 then "s" else "" end) + " "
+           + (map("#\(.pr) (\(.stage))") | join(", "))
+      end'
+}
+
+# #15325: the hold suffix an Approved / Operator Attention PR row carries.
+# Reads ONE PR object (needs `.labels` and `.body`) on stdin. Empty output when
+# the PR carries neither `loom:operator` nor `loom:blocked` — an unheld row is
+# byte-identical to what it always was, and a park record on an unheld PR is
+# stale and ignored. A held PR gets ` *(held)*`, or ` *(held: <reason>)*` when
+# `loom-daemon park-record parse --json` (the daemon parser, which already
+# ignores markers demoted to code spans, #13895) yields a live record: the LAST
+# record's `reason`, else ` blocked by #N` from its blocker. The reason is PR
+# body free text, so it is flattened to one line, stripped of Markdown/HTML
+# metacharacters and capped at 160 characters. Nothing is inferred from the
+# title or other prose, and any parse failure degrades to bare ` *(held)*`.
+# No clock reads: output depends on the PR object alone (#6993).
+# Called by BOTH render_plan_body() and verify_plan_provenance() — one
+# definition, so the gate cannot drift from the render (#14785 pattern).
+approved_hold_suffix() {
+  local pr recs out
+  pr="$(cat)"
+  printf '%s' "$pr" | jq -e 'any(.labels[]?.name; . == "loom:operator" or . == "loom:blocked")' >/dev/null 2>&1 || return 0
+  recs="$(printf '%s' "$pr" | jq -r '.body // ""' | loom-daemon park-record parse --json 2>/dev/null)" || recs=""
+  [ -n "$recs" ] || recs='{}'
+  out="$(printf '%s' "$recs" | jq -r '
+    def clean: tostring
+      | gsub("[\\r\\n\\t]+"; " ") | gsub("`"; "\u0027") | gsub("\\|"; "/") | gsub("_"; "-")
+      | gsub("[*<>\\[\\]\\\\]"; "") | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+    (.records // [] | last // {}) as $r
+    | (($r.reason // "") | if type == "string" then clean else "" end) as $why
+    | (if ($r.blocker | type) == "number" and $r.blocker > 0
+       then "blocked by "
+            + (if ($r.blocker_repo | type) == "string" and ($r.blocker_repo | test("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"))
+               then $r.blocker_repo else "" end)
+            + "#" + ($r.blocker | tostring)
+       else "" end) as $blk
+    | (if $why != "" then $why else $blk end)
+    | if length > 160 then .[0:159] + "…" else . end
+    | if . == "" then " *(held)*" else " *(held: " + (sub(" $"; "")) + ")*" end' 2>/dev/null)" || out=""
+  printf '%s' "${out:- *(held)*}"
+}
+
 # Render the plan body EXACTLY as it will be written between the markers —
 # headings, blurbs, blank lines and all. `render_plan_body` is the single
 # source of truth for that region's shape.
@@ -2308,18 +3009,17 @@ render_plan_body() {
   # included until `labels migrate`, #11795) and loom:building, the same way
   # "Finding Work" does; `building` excludes the operator holds.
   #
-  # #7083: `ready_json` is fetched here as raw JSON (not pre-formatted
-  # bullets) because it still needs one more filter below — issues already
-  # carrying an open `loom:pr`-labeled linked PR are fully implemented and
-  # merge-pending, not "ready for implementation" — but that exclusion set
-  # can only be derived once `approved_json` (fetched further down) is in
-  # hand, so the final bullet-formatted `ready` is assembled after it.
+  # #7083/#14785: `ready_json` is fetched here as raw JSON (not pre-formatted
+  # bullets) because it still needs one more filter below — issues carrying
+  # an open linked PR are not dispatchable (native admission's OPEN_PR leg,
+  # #14785; previously only loom:pr merge-pending ones, #7083) — but that
+  # exclusion set can only be derived once the open-PR inventory (fetched
+  # further down) is in hand, so the final bullet-formatted `ready` is
+  # assembled after it.
   ready_json=$("$GH_READ" issue list --label "loom:issue" --search "-label:loom:building $(sed 's/^/-label:/' <<<"$hold_q" | tr '\n' ' ')" --state open --limit 200 --json number,title \
     --jq 'sort_by(.number)')
   building=$("$GH_READ" issue list --label "loom:building" --search "$(sed 's/^/-label:/' <<<"$op_q" | tr '\n' ' ') -label:loom:frozen" --state open --limit 200 --json number,title \
     --jq 'sort_by(.number) | .[] | "- **#\(.number)**: \(.title)"')
-  review=$("$GH_READ" pr list --label "loom:review-requested" --state open --limit 200 --json number,title,labels \
-    --jq 'sort_by(.number) | .[] | select(any(.labels[]?.name; . == "loom:frozen") | not) | "- **#\(.number)**: \(.title)"'"$held_sfx")
   # #5930/#6457: PRs carrying `loom:operator` are Judge-approved work stuck on
   # a human merge-risk-hold decision — folded into the generated region (see
   # the "#5930, DO NOT put a hand-written narrative section outside the
@@ -2333,34 +3033,127 @@ render_plan_body() {
   # (#6457 — a PR labeled `loom:operator` moments before generation could
   # appear in "Approved" but be silently omitted from the Pileup section).
   #
-  # #6993: `approved_json` is sorted ONCE here, at the source, so BOTH the
+  # #6993: `pr_inventory` is sorted ONCE here, at the source, so BOTH the
   # `approved` and the `held` renders below inherit the same deterministic
   # order without either derivation needing its own sort (and without
   # reintroducing a second query, which #6457 removed on purpose).
+  #
+  # #14785: this ONE bounded open-PR inventory — broadened from the
+  # `pr list --label "loom:pr"` fetch `approved_json` used to issue (#7083)
+  # to every open PR — now also feeds the Ready open-PR-admission filter
+  # below. Native Builder admission (`loom-daemon forge check-claim` →
+  # `OPEN_PR #X`) refuses an issue on ANY open linked PR at ANY stage —
+  # closes-graph, #6216 body phrase, or exact `feature/issue-N` branch —
+  # not only `loom:pr`-labeled merge-pending ones, so Ready (operator
+  # ruling 2026-11-23, option a) must subtract the wider set or it keeps
+  # counting work a Builder cannot claim. `approved_json` stays a jq filter
+  # of this single fetch (label + not frozen), so the Approved/held renders
+  # are byte-identical to the labelled query and the #6457/#6993
+  # one-query/one-sort invariants hold (byte-identical only while the repo has
+  # <=200 open PRs: the 200 limit now spans ALL open PRs, so past that the
+  # Approved/held sections can under-report; the truncation note renders in the
+  # Issues-with-Open-PRs blurb). A failed read fails the whole
+  # classification visibly — the note below lands in the rendered section
+  # and update_work_plan() refuses to write over it — rather than silently
+  # rendering an unfiltered Ready. The signal is IN BAND (the rendered body
+  # carries the unreadable note): render_plan_body() runs in a $(...) subshell
+  # in update_work_plan(), so a flag variable set here would never reach the
+  # caller. Do not replace this with a cross-function global.
+  local pr_inventory inventory_ok=1
+  pr_inventory=$("$GH_READ" pr list --state open --limit 200 \
+    --json number,title,labels,isDraft,headRefName,isCrossRepository,body,closingIssuesReferences \
+    --jq 'sort_by(.number)') || { pr_inventory="[]"; inventory_ok=""; }
+  if [ -n "$inventory_ok" ] && ! printf '%s' "$pr_inventory" | jq -e -s 'length == 1 and (.[0] | type == "array")' >/dev/null 2>&1; then
+    pr_inventory="[]"; inventory_ok=""
+  fi
+  local inventory_note=""
+  if [ -z "$inventory_ok" ]; then
+    inventory_note="_Open-PR inventory unreadable — Ready is NOT net of open-PR admission this tick (native admission still applies at claim time)._ <!-- loom:inventory-unreadable -->"
+  elif [ "$(printf '%s' "$pr_inventory" | jq 'length')" -ge 200 ]; then
+    inventory_note="_Open-PR inventory hit its 200-PR read limit — open-PR linkage below may be incomplete._"
+  fi
   local approved_json
-  approved_json=$("$GH_READ" pr list --label "loom:pr" --state open --limit 200 --json number,title,labels,closingIssuesReferences \
-    --jq 'sort_by(.number) | [.[] | select(any(.labels[]?.name; . == "loom:frozen") | not)]')
+  approved_json=$(printf '%s' "$pr_inventory" | jq -c \
+    '[.[] | select(any(.labels[]?.name; . == "loom:pr")) | select(any(.labels[]?.name; . == "loom:frozen") | not)]')
+  # #16147: `review` — the "PRs Awaiting Review" section AND its
+  # `| PRs awaiting review | N |` count — is the third jq filter of this one
+  # inventory, not its own search-backed labelled `gh pr list` query. That
+  # query resolves through GitHub's search index, which was measured missing
+  # an open PR entirely (the unlabelled listing returned 4 open PRs, the
+  # labelled search 3, seconds apart), so a live, labelled PR silently
+  # vanished from the section and from the count meant to disclose it — and
+  # a hand-restored row was erased again by the next byte-for-byte
+  # regeneration. Same guarantees as before (#14099): the label select, the
+  # frozen exclusion and the `$held_sfx` suffix; the inventory's one
+  # number-sort (#6993) is inherited, not repeated. An unreadable inventory
+  # renders it empty behind the inventory-unreadable note, which already
+  # makes update_work_plan() refuse to write.
+  review=$(printf '%s' "$pr_inventory" | jq -r \
+    '.[] | select(any(.labels[]?.name; . == "loom:review-requested")) | select(any(.labels[]?.name; . == "loom:frozen") | not) | "- **#\(.number)**: \(.title)"'"$held_sfx")
   # #13928: surface the closes-graph this query already fetched — a
   # merge-pending PR bullet annotates the issues it closes ("— closes #N"),
   # the single fact that explains why those issues are absent from "Ready"
   # below. Derived from $approved_json alone (no new forge query, the #6457
   # discipline); a PR with empty closingIssuesReferences renders exactly as
   # before. `held` bullets stay unchanged.
+  #
+  # #15325: a held approval (`loom:operator`/`loom:blocked`) is not queued for
+  # Champion auto-merge, so its row — under Approved AND Operator Attention —
+  # carries approved_hold_suffix() (` *(held)*` / ` *(held: <reason>)*`, the
+  # reason from the PR's live park record). The suffixes are computed once per
+  # held PR into `hold_sfx_json` ({"<number>": "<suffix>"}; unheld PRs have no
+  # entry, so their rows are unchanged) and both lists below stay jq pipelines
+  # over the one `$approved_json`. verify_plan_provenance() calls the same helper.
+  local hold_sfx_json='{}' hp_json hp_sfx
+  while IFS= read -r hp_json; do
+    [ -n "$hp_json" ] || continue
+    hp_sfx="$(approved_hold_suffix <<<"$hp_json")"
+    hold_sfx_json="$(jq -c --arg n "$(jq -r '.number' <<<"$hp_json")" --arg s "$hp_sfx" '. + {($n): $s}' <<<"$hold_sfx_json")"
+  done <<<"$(printf '%s' "$approved_json" | jq -c '.[] | select([(.labels // [])[].name] | index("loom:operator") or index("loom:blocked"))')"
   approved=$(printf '%s' "$approved_json" | \
-    jq -r '.[] | ([(.closingIssuesReferences // [])[].number] | sort) as $closes | "- **#\(.number)**: \(.title)" + (if ($closes | length) > 0 then " — closes " + ($closes | map("#" + tostring) | join(", ")) else "" end)')
+    jq -r --argjson sfx "$hold_sfx_json" '.[] | ([(.closingIssuesReferences // [])[].number] | sort) as $closes | "- **#\(.number)**: \(.title)" + (if ($closes | length) > 0 then " — closes " + ($closes | map("#" + tostring) | join(", ")) else "" end) + ($sfx[(.number | tostring)] // "")')
   held=$(printf '%s' "$approved_json" | jq -r '.[] | select([(.labels // [])[].name] | index("loom:operator") or index("loom:blocked")) | "- **#\(.number)**: \(.title)"')
-  # #7083: derive the set of issue numbers already closed by an open
-  # `loom:pr`-labeled PR from `approved_json`'s own `closingIssuesReferences`
-  # (each PR's closes-graph) — the same "reuse the already-fetched PR list,
-  # never add a second forge query" discipline `held`'s derivation above
-  # established for #6457. Filtering `ready_json` against this set is what
-  # keeps fully-implemented, merge-pending work out of the "Ready" section
-  # (it belongs in "Approved (Awaiting Merge)" instead).
+  # #15325: the held rows keep the plain jq derivation above (a standalone,
+  # self-contained filter); each row then gains the same suffix its Approved
+  # row carries, looked up by PR number in `hold_sfx_json`.
+  local held_row held_n held_out=""
+  while IFS= read -r held_row; do
+    [ -n "$held_row" ] || continue
+    held_n="${held_row#- **#}"; held_n="${held_n%%\**}"
+    held_out+="${held_row}$(jq -r --arg n "$held_n" '.[$n] // ""' <<<"$hold_sfx_json")"$'\n'
+  done <<<"$held"
+  held="${held_out%$'\n'}"
+  # #14785: the linked-issue set now comes from the full inventory via
+  # open_pr_linkage_rows() — the same closes-graph ∪ #6216-phrase ∪
+  # exact-branch union the native OPEN_PR admission leg uses — instead of
+  # `approved_json`'s closes-graph alone (#7083, which kept mid-review and
+  # partial-PR issues listed as dispatchable). ONE derivation feeds both the
+  # Ready filter and the listing section below, so the section, the count
+  # and the filter can never disagree. When the inventory read failed the
+  # rows are empty and Ready renders unfiltered (fail-open, matching the
+  # native guard's ProbeFailed contract) with the visible note above.
+  local openpr_rows_json
+  openpr_rows_json="$(printf '%s' "$pr_inventory" | open_pr_linkage_rows)"
   local pr_linked_issues
-  pr_linked_issues=$(printf '%s' "$approved_json" | \
-    jq -c '[.[] | (.closingIssuesReferences // [])[].number] | unique')
+  pr_linked_issues=$(printf '%s' "$openpr_rows_json" | jq -c 'map(.issue) | unique')
   ready=$(printf '%s' "$ready_json" | jq -r --argjson excl "$pr_linked_issues" \
     '.[] | select((.number as $n | $excl | index($n)) | not) | "- **#\(.number)**: \(.title)"')
+  # #14785: the "Issues with Open PRs (Not Dispatchable)" listing — every
+  # Ready candidate the filter above removed, shown with the open PR that
+  # holds it and that PR's stage, so the held-back work stays visible in the
+  # plan instead of vanishing from it. Iterates ready_json's number-sorted
+  # order; open_pr_annotation() sorts the PRs, so the section is
+  # deterministic (#6993). Only ready_json members are listed — an issue
+  # carrying `loom:building` or a hold renders in its own section.
+  local openpr_listed="" n ann title
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    ann="$(printf '%s' "$openpr_rows_json" | open_pr_annotation "$n")"
+    [ -n "$ann" ] || continue
+    title="$(printf '%s' "$ready_json" | jq -r --argjson n "$n" 'first(.[] | select(.number == $n)).title // ""')"
+    openpr_listed+="- **#${n}**: ${title}${ann}"$'\n'
+  done <<<"$(printf '%s' "$ready_json" | jq -r '.[].number')"
+  openpr_listed="${openpr_listed%$'\n'}"
   curated=$("$GH_READ" issue list --label "loom:curated" --state open --limit 200 --json number,title,labels \
     --jq 'sort_by(.number) | .[] | select(any(.labels[]?.name; . == "loom:frozen") | not) | "- **#\(.number)**: \(.title) *(curated)*"'"$held_sfx")
   local architect hermit
@@ -2372,21 +3165,52 @@ render_plan_body() {
   epics=$("$GH_READ" issue list --label "loom:epic" --state open --limit 200 --json number,title,labels \
     --jq 'sort_by(.number) | .[] | select(any(.labels[]?.name; . == "loom:frozen") | not) | "- **#\(.number)**: \(.title)"'"$held_sfx")
 
+  # #15201: an issue whose only stage label is a hold renders nowhere — every
+  # hold is excluded from Ready, and the *(held)* suffix above can only
+  # annotate a bullet that already exists — so a parked issue vanished from
+  # the roadmap. Backlog Balance says how many it is not listing: held on any
+  # registry hold except `loom:frozen`, carrying none of the six labels
+  # that render a bullet above, and not already under In Progress (that query
+  # is `loom:building` minus the operator gates, so `loom:blocked`+
+  # `loom:building` is listed there and `loom:operator`+`loom:building` is
+  # not). One cached listing per hold label — `--label` cannot say "any
+  # hold" (gh ANDs labels) — unioned by number. A count, never a
+  # listing: a `## Blocked` section stays rejected (#13908).
+  local bucket_names op_names held_unbucketed_json held_unbucketed
+  bucket_names='["loom:very-important","loom:important","loom:curated","loom:architect","loom:hermit","loom:epic"]'
+  op_names=$(printf '%s' "$op_q" | jq -Rsc 'split("\n") | map(select(length > 0))')
+  held_unbucketed_json="$(
+    printf '%s\n' "$hold_q" | sed '/^loom:frozen$/d' | while IFS= read -r h; do
+      # loom:frozen is excluded: sed above drops it from the hold list (#11743).
+      "$GH_READ" issue list --label "$h" --state open --limit 200 --json number,labels \
+        --jq 'sort_by(.number)'
+    done | jq -s 'add // [] | unique_by(.number)')"
+  held_unbucketed=$(printf '%s' "$held_unbucketed_json" | jq --argjson hold "$hold_names" \
+    --argjson bucket "$bucket_names" --argjson op "$op_names" '[.[] | select(
+      (any(.labels[]?.name; . == "loom:frozen") | not) and
+      any(.labels[]?.name; . as $n | $hold | index($n)) and
+      (any(.labels[]?.name; . as $n | $bucket | index($n)) | not) and
+      ((any(.labels[]?.name; . == "loom:building") | not) or any(.labels[]?.name; . as $n | $op | index($n))))] | length')
+
   section "Operator Attention: Merge-Risk-Hold Pileup" \
-    "Judge-approved PRs under a hold (\`loom:blocked\` or \`loom:operator\`) — only a human merge decision is missing." \
+    "Judge-approved PRs under a hold (\`loom:blocked\` or \`loom:operator\`) — a human merge decision, or the prerequisite shown, is missing." \
     "$held"
   echo
   section "Very Important" "\`loom:very-important\` (one counts per workspace); every stage takes these first." "$vimp"
   echo
   section "Important" "\`loom:important\`; taken before unlabelled work." "$imp"
   echo
-  section "Ready" "Human-approved issues (\`loom:issue\`) ready for implementation — excluding held (\`loom:blocked\`/\`loom:operator\`/\`loom:frozen\`), \`loom:building\`, and issues closed by an open \`loom:pr\` PR (listed under Approved)." "$ready"
+  section "Ready" "Human-approved issues (\`loom:issue\`) ready for implementation — excluding held (\`loom:blocked\`/\`loom:operator\`/\`loom:frozen\`), \`loom:building\`, and issues with an open linked PR (native admission \`OPEN_PR\`; listed under Issues with Open PRs)." "$ready"
+  echo
+  section "Issues with Open PRs (Not Dispatchable)" \
+    "\`loom:issue\` issues an open linked PR already holds — native admission would refuse them (\`OPEN_PR\`); listed with the PR and its stage, not counted above.${inventory_note:+ $inventory_note}" \
+    "$openpr_listed"
   echo
   section "In Progress" "Issues currently being built (\`loom:building\`)." "$building"
   echo
   section "PRs Awaiting Review" "PRs waiting on Judge (\`loom:review-requested\`)." "$review"
   echo
-  section "Approved (Awaiting Merge)" "PRs that passed review and are queued for Champion auto-merge (\`loom:pr\`)." "$approved"
+  section "Approved (Awaiting Merge)" "PRs that passed review (\`loom:pr\`); unmarked PRs are queued for Champion auto-merge, PRs marked \`*(held …)*\` are not (the hold decides)." "$approved"
   echo
   section "Proposed" "Issues carrying \`loom:curated\`." "$curated"
   echo
@@ -2402,8 +3226,9 @@ render_plan_body() {
     "| Operator merge-risk holds | $(count "$held") |" \
     "| Very important | $(count "$vimp") |" \
     "| Important | $(count "$imp") |" \
-    "| Ready (\`loom:issue\`, net of holds/building/merge-pending) | $(count "$ready") |" \
+    "| Ready (\`loom:issue\`, net of holds/building/open-linked-PRs) | $(count "$ready") |" \
     "| In Progress (\`loom:building\`) | $(count "$building") |" \
+    "| Held, no other bucket | ${held_unbucketed:-0} |" \
     "| PRs awaiting review | $(count "$review") |" \
     "| Approved PRs awaiting merge | $(count "$approved") |" \
     "| Curated | $(count "$curated") |" \
@@ -2440,20 +3265,27 @@ strip_plan_stamp() {
 # per line) so Step 5 can recover them. The file is never staged:
 # stage_docs_paths() / the archive loop add by EXACT path, and
 # docs-worktree.sh's `clean -fd` removes it on the next reset.
-WORK_PLAN_RECEIPT_FILE_NAME=".loom-work-plan-receipt"
+#
+# #15219: every write to and read of that file goes through
+# `loom-daemon guide work-plan-receipt` — never an inline `rm` or `>`
+# redirect. This block is pasted into a Bash tool call verbatim, and a write
+# whose target is built from `$DOCS_WT` (a command-substitution value the
+# guard cannot resolve) is denied before anything executes. The verb owns the
+# file; do not inline the writes back.
 
-# Record outcome $1 (the classification) in the global AND the file. The render
-# hash is read from the global update_work_plan() set earlier in the same call.
+# Record outcome $1 (the classification) in the global AND, through the verb,
+# the receipt file. The render hash is read from the global update_work_plan()
+# set earlier in the same call.
 record_work_plan_receipt() {
   WORK_PLAN_RECEIPT="$1"
-  printf 'receipt=%s\nrender_hash=%s\n' "$WORK_PLAN_RECEIPT" "${WORK_PLAN_RENDER_HASH:-}" \
-    > "$DOCS_WT/$WORK_PLAN_RECEIPT_FILE_NAME" 2>/dev/null || true
+  loom-daemon guide work-plan-receipt record --docs-worktree "$DOCS_WT" \
+    --outcome "$WORK_PLAN_RECEIPT" --render-hash "${WORK_PLAN_RENDER_HASH:-}" 2>/dev/null || true
 }
 
 # Read one key from the receipt file; prints nothing when the file or key is
 # absent. Never `source`d: the file is data, not code.
 read_work_plan_receipt_field() {
-  sed -n "s/^$1=//p" "$DOCS_WT/$WORK_PLAN_RECEIPT_FILE_NAME" 2>/dev/null | head -n1
+  loom-daemon guide work-plan-receipt read --docs-worktree "$DOCS_WT" --field "$1" 2>/dev/null
 }
 
 update_work_plan() {
@@ -2463,14 +3295,16 @@ update_work_plan() {
   if docs_maintenance_skipped WORK_PLAN.md; then
     # #14259: even this early return must not leave a previous tick's receipt
     # file behind to be read as this tick's outcome.
-    rm -f "$DOCS_WT/$WORK_PLAN_RECEIPT_FILE_NAME"
+    loom-daemon guide work-plan-receipt reset --docs-worktree "$DOCS_WT" 2>/dev/null || true
     echo "WORK_PLAN.md is listed in guide.docsMaintenance.skipDocs — skipping (no create, no update)."
     return 1
   fi
 
   # #14259: drop any receipt left by a previous tick before this tick's gates
   # run, so every path below either records a fresh receipt or leaves none.
-  rm -f "$DOCS_WT/$WORK_PLAN_RECEIPT_FILE_NAME"
+  # (#15219: the reset lives in the verb — an inline `rm` on the
+  # variable-built `$DOCS_WT` path is denied by the default guard.)
+  loom-daemon guide work-plan-receipt reset --docs-worktree "$DOCS_WT" 2>/dev/null || true
 
   # Change detection: compare the freshly-rendered body against the body already
   # committed between the markers. No gitignored side-car (which resets to "" on
@@ -2492,6 +3326,17 @@ update_work_plan() {
   # portability fallback the park-record hash uses (sha256sum on Linux,
   # shasum on macOS). Deliberately NOT local: it must survive into Step 5.
   WORK_PLAN_RENDER_HASH="$(printf '%s\n' "$new_body" | { sha256sum 2>/dev/null || shasum -a 256; } 2>/dev/null | cut -c1-12)"
+  # #14785: an unreadable open-PR inventory means the Ready filter above is
+  # unsubstantiated — refuse to rewrite the plan over it. The last good plan
+  # is preserved, and the failure stays visible in this tick's output and
+  # its receipt classification instead of silently over-stating Ready.
+  # In-band check: render_plan_body() ran in a subshell, so its unreadable
+  # note (the only channel that crosses that boundary) is the signal.
+  if [[ "$new_body" == *"<!-- loom:inventory-unreadable -->"* ]]; then
+    record_work_plan_receipt "inventory-unreadable"
+    echo "WORK_PLAN.md NOT written: open-PR inventory unreadable — preserving the last good plan (#14785)." >&2
+    return 1
+  fi
   # `sed '1d;$d'` drops the two marker lines, leaving only the generated region;
   # `strip_plan_stamp` (#13909) then drops the region's generated-at stamp line
   # so the comparison below sees ONLY label-derived content on both sides.
@@ -2566,11 +3411,15 @@ update_work_plan() {
   # either — a hand-written timestamp freezes at typing time and then asserts
   # a specific wrong time; it appears only on the next genuine generation.
   #
-  # #13923 SCRATCH DISCIPLINE: splice via `splice_plan_body`, which
-  # uses a per-tick `mktemp -d` dir. NEVER stage the body or the spliced file at
-  # a literal repo-independent path (`/tmp/body.md`, `/tmp/plan.new`): sibling
-  # repos' ticks share /tmp, and a tick whose own write was denied then consumes
-  # another repo's stale file. Never read a scratch file this tick did not write.
+  # #13923 SCRATCH DISCIPLINE: splice via `splice_plan_body`, which hands the
+  # body to `loom-daemon guide work-plan-splice` — the verb stages its scratch
+  # inside the docs worktree and replaces the region atomically. NEVER stage
+  # the body or the spliced file at a literal repo-independent path
+  # (`/tmp/body.md`, `/tmp/plan.new`): sibling repos' ticks share /tmp, and a
+  # tick whose own write was denied then consumes another repo's stale file.
+  # Never read a scratch file this tick did not write. (#15219: the splice
+  # lives in the verb precisely because the inline mktemp/rm/redirect shapes
+  # were denied by the default guard before they could execute.)
   # A failed splice must not leave a stale receipt implying a write happened;
   # classify it too (#14204).
   stamp="$(plan_stamp_line)"
@@ -2587,16 +3436,22 @@ update_work_plan() {
 # unrelated titles. Zero bullets passes; a failed lookup fails closed.
 #
 # SUFFIX LOCKSTEP: Approved rows append ` — closes #A, #B` for the PR's
-# sorted closing refs. Other sections may append one section tag
-# (` *(curated)*` / ` *(architect)*` / ` *(hermit)*`) then ` *(held)*`.
-# Compare the complete title and suffix literally: either can be title text.
+# sorted closing refs, then the approved_hold_suffix() hold marker (#15325;
+# Operator Attention rows are title + that marker alone). "Issues with Open PRs (Not Dispatchable)" rows
+# (#14785) append the open_pr_annotation() suffix, verified against a fresh
+# inventory read through the SAME helper the render used. Other sections may
+# append one section tag (` *(curated)*` / ` *(architect)*` / ` *(hermit)*`)
+# then ` *(held)*`. Compare the complete title and suffix literally: either
+# can be title text.
 # Keep these rules paired with the render in test-guide-work-plan-provenance.sh.
 verify_plan_provenance() {
-  local body="$1" line num rest got tag ok bad=0 approved=0 approved_json="" refs
+  local body="$1" line num rest got tag ok bad=0 approved=0 openpr=0 opatt=0 approved_json="" openpr_inv="" ann refs hsfx
   while IFS= read -r line; do
     case "$line" in
-      '## Approved (Awaiting Merge)') approved=1; continue ;;
-      '## '*) approved=0; continue ;;
+      '## Approved (Awaiting Merge)') approved=1; openpr=0; opatt=0; continue ;;
+      '## Issues with Open PRs (Not Dispatchable)') openpr=1; approved=0; opatt=0; continue ;;
+      '## Operator Attention: Merge-Risk-Hold Pileup') opatt=1; approved=0; openpr=0; continue ;;
+      '## '*) approved=0; openpr=0; opatt=0; continue ;;
     esac
     num="${line#- **#}"; num="${num%%\**}"
     rest="${line#*\*\*: }"
@@ -2605,25 +3460,54 @@ verify_plan_provenance() {
       echo "provenance: cannot fetch title of #$num from $GUIDE_REPO" >&2; bad=1
       continue
     fi
-    if [ "$approved" -eq 1 ]; then
-      # Fetch once on the first Approved row, even a plain one: omitting
-      # every ref must fail just as changing a single number does.
+    if [ "$openpr" -eq 1 ]; then
+      # #14785: the annotation must be exactly what open_pr_annotation()
+      # derives for #num from a fresh open-PR inventory — the same helper,
+      # the same linkage — so a drifted (or stale) listing fails here just
+      # like a wrong title would.
+      if [ -z "$openpr_inv" ]; then
+        openpr_inv=$("$GH_READ" pr list --state open --limit 200 \
+          --json number,title,labels,isDraft,headRefName,isCrossRepository,body,closingIssuesReferences \
+          --jq 'sort_by(.number)') || return 1
+        [[ "$openpr_inv" =~ [^[:space:]] ]] || {
+          echo "provenance: cannot verify open-PR linkage of #$num in $GUIDE_REPO" >&2; return 1; }
+      fi
+      ann="$(printf '%s' "$openpr_inv" | open_pr_linkage_rows | open_pr_annotation "$num")"
+      if [ "$rest" != "$got$ann" ]; then
+        echo "provenance: #$num open-PR annotation differs from $GUIDE_REPO" >&2; bad=1
+      fi
+      continue
+    fi
+    if [ "$approved" -eq 1 ] || [ "$opatt" -eq 1 ]; then
+      # Fetch once on the first Approved / Operator Attention row, even a
+      # plain one: omitting every ref must fail just as changing a single
+      # number does. `body` rides along for approved_hold_suffix() (#15325).
       if [ -z "$approved_json" ]; then
-        approved_json=$("$GH_READ" pr list --label "loom:pr" --state open --limit 200 --json number,labels,closingIssuesReferences \
+        approved_json=$("$GH_READ" pr list --label "loom:pr" --state open --limit 200 --json number,labels,body,closingIssuesReferences \
           --jq '[.[] | select(any(.labels[]?.name; . == "loom:frozen") | not)]') || return 1
       fi
       # jq 1.6 exits 0 on zero-byte or whitespace-only input without consuming
       # a JSON value, which would leave refs empty and accept a bare title:
       # require an actual JSON value for the matching PR first (#14575).
-      [ -n "${approved_json//[[:space:]]/}" ] || {
+      [[ "$approved_json" =~ [^[:space:]] ]] || {
         echo "provenance: cannot verify closing refs of #$num in $GUIDE_REPO" >&2; return 1
       }
       refs=$(jq -er --argjson n "$num" '.[] | select(.number == $n) | .closingIssuesReferences
         | arrays | select(all(.[]; .number | type == "number")) | map(.number) | sort | map("#" + tostring) | join(", ")' <<<"$approved_json") || {
         echo "provenance: cannot verify closing refs of #$num in $GUIDE_REPO" >&2; return 1
       }
-      if [ "$rest" != "$got${refs:+ — closes $refs}" ]; then
-        echo "provenance: #$num Approved title or closing refs differ from $GUIDE_REPO" >&2; bad=1
+      # #15325: the hold suffix is re-derived through the SAME helper the
+      # render used, from the fresh PR object (labels + body), so a tampered
+      # or dropped ` *(held…)*` fails like a wrong closes list does. The
+      # Operator Attention section carries the suffix but never the closes
+      # list (held rows stay `title` + suffix).
+      hsfx="$(jq -c --argjson n "$num" '.[] | select(.number == $n)' <<<"$approved_json" | approved_hold_suffix)" || return 1
+      if [ "$opatt" -eq 1 ]; then
+        if [ -z "$hsfx" ] || [ "$rest" != "$got$hsfx" ]; then
+          echo "provenance: #$num Operator Attention row does not match a held approval in $GUIDE_REPO" >&2; bad=1
+        fi
+      elif [ "$rest" != "$got${refs:+ — closes $refs}$hsfx" ]; then
+        echo "provenance: #$num Approved title, closing refs or hold suffix differ from $GUIDE_REPO" >&2; bad=1
       fi
       continue
     fi
@@ -2641,22 +3525,16 @@ verify_plan_provenance() {
 }
 
 # #13923: write $1 between the plan-body markers of "$DOCS_WT/WORK_PLAN.md"
-# through a per-tick scratch dir that is removed before returning (explicitly,
-# not via `trap ... RETURN`, which is bash-only and leaks the dir under zsh).
-# Fails (file untouched) if the markers are missing.
+# through `loom-daemon guide work-plan-splice` (body on stdin). The verb owns
+# the scratch file and the atomic replace, refuses with the file untouched
+# when either marker is missing, and leaves nothing behind on success or
+# failure. A thin wrapper so the call site in update_work_plan() is unchanged;
+# the awk splice semantics it replaces live in the verb
+# (loom-daemon/src/cli/guide_work_plan.rs) — #15219 moved it out of the pasted
+# block because its inline mktemp/rm/redirect shapes were denied by the
+# default guard before execution.
 splice_plan_body() {
-  local plan="$DOCS_WT/WORK_PLAN.md" scratch rc=0
-  grep -q '<!-- guide:plan-body:start -->' "$plan" 2>/dev/null \
-    && grep -q '<!-- guide:plan-body:end -->' "$plan" 2>/dev/null || return 1
-  scratch="$(mktemp -d "${TMPDIR:-/tmp}/guide-plan.XXXXXX")" || return 1
-  printf '%s\n' "$1" > "$scratch/body.md" \
-    && awk -v body="$scratch/body.md" '
-      /<!-- guide:plan-body:start -->/ { print; while ((getline l < body) > 0) print l; skip=1; next }
-      /<!-- guide:plan-body:end -->/   { skip=0 }
-      !skip { print }' "$plan" > "$scratch/plan.new" \
-    && cat "$scratch/plan.new" > "$plan" || rc=1
-  rm -rf "$scratch"
-  return "$rc"
+  printf '%s\n' "$1" | loom-daemon guide work-plan-splice --docs-worktree "$DOCS_WT"
 }
 ```
 
@@ -2671,13 +3549,21 @@ outcome for Step 5 in two globals — machine-recorded state, never prose — an
 mirrors both into `$DOCS_WT/.loom-work-plan-receipt` (`receipt=` and
 `render_hash=` lines) through `record_work_plan_receipt`, because shell globals
 do not survive when Step 3 and Step 5 run as separate shell invocations (the
-usual shape for an LLM-driven multi-step bash phase). `WORK_PLAN_RECEIPT` is the
+usual shape for an LLM-driven multi-step bash phase). The file itself is owned
+by `loom-daemon guide work-plan-receipt` (#15219): the wrapper functions call
+the verb's `record` / `read` / `reset` subcommands with the literal
+`--docs-worktree` path, because the inline `rm` and `>` shapes on the
+variable-built `$DOCS_WT` path are denied by the default guard before they
+execute. `WORK_PLAN_RECEIPT` is the
 outcome classification: `written`, `current`, `debounced (elapsed <X>s <
-window <Y>s)`, `provenance-refused`, or `write-failed` (a splice that failed —
+window <Y>s)`, `provenance-refused`, `inventory-unreadable` (#14785: the
+open-PR inventory read failed, so the render's Ready filter is
+unsubstantiated and the last good plan is preserved), or `write-failed` (a
+splice that failed —
 leaving a stale value there would read as a write that never happened).
 `WORK_PLAN_RENDER_HASH` is the first 12 hex of the rendered body's sha256, so
 the PR body can identify *which* render an outcome refers to. The function
-deletes the file on entry, before any early return (the `skipDocs` one
+resets the file on entry, before any early return (the `skipDocs` one
 included), so a previous tick's file can never be read as this tick's outcome;
 the file is never staged (staging is by exact path, and the docs worktree reset
 removes it). Initialize `WORK_PLAN_RECEIPT="NOT RUN"` before calling the
@@ -2709,7 +3595,7 @@ check_readme_staleness() {
   fi
 
   # Check recently merged PRs for architectural file changes
-  local arch_patterns="Cargo.toml|package.json|loom-daemon/|loom-api/|install.sh|scripts/install"
+  local arch_patterns="Cargo.toml|package.json|loom-daemon/|install.sh|scripts/install"
 
   # Get last 10 merged PRs and check their changed files
   local recent_prs=$("$GH_READ" pr list --state merged --limit 10 --json number,files \
@@ -2894,6 +3780,35 @@ main checkout: that mutates the shared primary clone that concurrent sweeps,
 branch.
 
 ```bash
+# find_open_docs_pr <gh-command> -- Step 5's OWN copy (#15863).
+# Byte-identical to the definition in Step 1's fence; edit one, edit both.
+# test-guide-docs-pr-race.sh extracts the two copies and fails on any drift.
+# Why a second copy rather than relying on Step 1's: Steps 1-5 run as
+# separate Bash invocations (Step 1's lock note), so a function defined only
+# in Step 1's fence may simply not exist in the shell that runs
+# create_docs_pr(). Until #15863 that was the only copy, and the recheck in
+# create_docs_pr() depended on it crossing four steps. With its own, this
+# fence stands alone. The full contract -- paging, early stop, and exit 1
+# on any unread page -- is documented above Step 1's definition; the call
+# site in create_docs_pr() carries the #5615 / #7354 / #15841 rationale.
+find_open_docs_pr() {
+  local gh_cmd="$1" page=1 page_json match count
+  while :; do
+    if ! page_json="$("$gh_cmd" api "repos/{owner}/{repo}/pulls?state=open&per_page=100&page=$page")"; then
+      return 1
+    fi
+    match="$(jq -r '[.[] | select(.head.ref | startswith("docs/guide-update")) | .number][0] // empty' <<<"$page_json" 2>/dev/null)" || return 1
+    if [ -n "$match" ]; then
+      echo "$match"
+      return 0
+    fi
+    count="$(jq 'length' <<<"$page_json" 2>/dev/null)" || return 1
+    case "$count" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$count" -lt 100 ] && return 0
+    page=$((page + 1))
+  done
+}
+
 # #13897 evidence pinning: some repos pin tracked files into committed
 # evidence records — the file's content hash is recorded in a committed
 # attestation/report, and CI re-derives the hash on every PR and fails if it
@@ -3078,10 +3993,36 @@ Automated document maintenance by Guide triage agent."
   # subject to GitHub's own index-propagation lag" (#7352/#7353 recurred with
   # exactly this shape: two PRs, ~2m28s apart, each recheck presumably
   # querying the search index before it had caught up). Filtering
-  # client-side on `headRefName` against a plain `pr list --state open`
+  # client-side on the head branch against a plain open-pulls listing
   # avoids the search index entirely — same rationale as Step 1's check
   # above, restated here because bare `gh` alone was never sufficient.
-  OPEN_DOCS_PR_RECHECK=$(gh pr list --state open --limit 100 --json number,headRefName --jq '[.[] | select(.headRefName | startswith("docs/guide-update"))][0].number // empty')
+  #
+  # #15841: this is the SAME helper Step 1 calls (`find_open_docs_pr` — this
+  # fence's own byte-identical copy, defined at its top), so the recheck pages
+  # through the WHOLE open listing too and stops at the first match — a docs
+  # PR at rank 101+ is no longer invisible to either guard. Its exit status
+  # matters as much as its output: exit 1 means a page could not be read,
+  # i.e. "unknown", and an unknown recheck must stop this tick BEFORE the push
+  # below exactly like a found PR does — never fall through to push and create
+  # on a check that did not complete.
+  #
+  # #15863: confirm the helper actually exists in THIS shell before the call.
+  # Steps 1-5 run as separate Bash invocations (Step 1's lock note), and until
+  # #15863 the only definition lived in Step 1's fence, four steps away. Had
+  # it not carried this far, the call below exited 127 and the `if !` fired
+  # anyway — fail-closed (lock released, nothing pushed), but the message
+  # blamed "a page failed", i.e. the forge, and document maintenance silently
+  # never filed a PR again. Name the real cause instead.
+  if ! declare -F find_open_docs_pr >/dev/null; then
+    echo "find_open_docs_pr() is not defined in this shell — Step 5's fence carries its own copy at its top, and this block ran without it (#15863). Discarding this tick's local commit instead of pushing or opening a PR: the open-PR listing was never checked, and an unchecked listing is not 'no docs PR open'."
+    ./.loom/scripts/docs-guide-lock.sh release
+    return
+  fi
+  if ! OPEN_DOCS_PR_RECHECK="$(find_open_docs_pr gh)"; then
+    echo "Could not re-read the whole open-PR listing before pushing (a page failed). Discarding this tick's local commit instead of pushing or opening a PR on an unverified check."
+    ./.loom/scripts/docs-guide-lock.sh release
+    return
+  fi
   if [ -n "$OPEN_DOCS_PR_RECHECK" ]; then
     echo "Docs PR #$OPEN_DOCS_PR_RECHECK appeared (likely another fleet host's tick) since Step 1's check. Discarding this tick's local commit instead of opening a duplicate PR."
     ./.loom/scripts/docs-guide-lock.sh release
@@ -3115,13 +4056,13 @@ Automated document maintenance by the Guide triage agent.
 
 ### Context
 This PR is generated automatically by the Guide role as part of its triage cycle.
-See rjwalters/loom#1784 for the feature specification (this template ships to every Loom-managed repo, so the reference must be fully qualified).
+See 2AMLogic/loom#1784 for the feature specification (this template ships to every Loom-managed repo, so the reference must be fully qualified).
 
 This PR normally stages only `WORK_LOG.md`/`WORK_PLAN.md`/`README.md` (see
 `create_docs_pr()`'s `git add` above), so it qualifies for the docs-only fast
-path (rjwalters/loom#6134) Judge and Champion apply to any PR whose
+path (2AMLogic/loom#6134) Judge and Champion apply to any PR whose
 changed-file list matches that exact set — EXCEPT when the repo's
-`.loom/docs-post-stage.sh` hook (rjwalters/loom#13892) reported additional
+`.loom/docs-post-stage.sh` hook (2AMLogic/loom#13892) reported additional
 files (e.g. a regenerated integrity envelope): those land in the same PR,
 which simply falls off the fast path to a full review. The
 `<!-- loom:docs-only-fast-path -->` marker above is informational only —
@@ -3231,6 +4172,16 @@ exactly the unverifiable claim this line exists to replace, and it replaced a
 fixed bullet that claimed "Regenerated backlog snapshot from current GitHub
 label state" on every PR regardless of what actually happened.
 
+**Never-list (#16436) — the docs-PR body is composed by `create_docs_pr()`
+only.** Never open the docs PR with a hand-run `gh pr create`, and never
+compose that body anywhere but inside `create_docs_pr()` (or
+`loom-daemon guide create-docs-pr`, the verb that replaces the inline function
+once #15858 lands). The `WORK_PLAN check:` line is never hand-typed,
+paraphrased or "corrected" — not as a `written` claim, and not as a
+`NOT RUN (...)` with a reason of the tick's own. If no machine receipt exists,
+the only permitted text is the function's own `NOT RUN` fallback; a tick that
+skipped Step 3 says so through that fallback and nothing else.
+
 #### Post-stage hook (optional, repo-provided) — #13892
 
 `create_docs_pr()` supports one arbitration surface for a conflict the tick
@@ -3269,7 +4220,7 @@ it expresses it.
   would fail the repo's integrity check anyway; the next tick retries.
 - **No script** ⇒ behaviour byte-identical to a repo without the hook.
 - **Review impact**: a PR carrying hook-produced files falls off the docs-only
-  fast path (rjwalters/loom#6134) to a full review — by design; Judge and
+  fast path (2AMLogic/loom#6134) to a full review — by design; Judge and
   Champion re-derive eligibility from the PR's own file list.
 
 ### Document Maintenance Summary
@@ -3280,7 +4231,9 @@ The full document maintenance flow runs at the end of each triage cycle:
 Document Maintenance Phase
   ├─ Acquire the docs-guide lock (non-blocking) → skip if another tick holds it
   ├─ Check for open docs PR → skip (and release the lock) if one exists —
-  │    with a loud WARNING if it is unmergeable (#13897)
+  │    with a loud WARNING if it is unmergeable (#13897); the listing is
+  │    PAGED to the end (#15841), and a page that fails to read defers the
+  │    phase and releases the lock too
   ├─ DOCS_WT=$(./.loom/scripts/docs-worktree.sh | tail -1)
   │    └─ managed worktree on docs/guide-update-<timestamp>; the ONLY place
   │       this phase may write (guards deny the main checkout)
@@ -3304,10 +4257,10 @@ Document Maintenance Phase
   │    │    AND the max-defer ceiling has not elapsed, discard the local diff,
   │    │    release the lock, and defer to a later tick instead of filing
   │    ├─ Commit all document changes (git -C "$DOCS_WT", NOT pushed yet)
-  │    ├─ Cross-host recheck: re-run the open-docs-PR search with an
-  │    │    UNCACHED `gh` call — if a PR now exists (another fleet host's
-  │    │    tick), discard the local commit and release the lock instead of
-  │    │    pushing/creating (#5615)
+  │    ├─ Cross-host recheck: re-run the same PAGED open-docs-PR check with
+  │    │    an UNCACHED `gh` call (#15841) — if a PR now exists (another
+  │    │    fleet host's tick) OR a page fails to read, discard the local
+  │    │    commit and release the lock instead of pushing/creating (#5615)
   │    ├─ Push and create PR with loom:review-requested
   │    ├─ Record doc-maintenance telemetry (guide-docs-telemetry.sh record,
   │    │    best-effort — issue #6136) BEFORE releasing the lock, so
@@ -3406,6 +4359,12 @@ Document Maintenance Phase
   "Regenerated backlog snapshot from current GitHub label state"). A tick that
   never reached Step 3's check renders `NOT RUN`, so a missing run is visible
   instead of silent
+- **Never-list (#16436) — `guide work-plan-splice` is internal to
+  `update_work_plan()` and fed only by `render_plan_body()`, never a
+  hand-written region; the docs-PR body is composed only by
+  `create_docs_pr()`, never a hand-run `gh pr create`; and the
+  `WORK_PLAN check:` line is never hand-typed** — with no machine receipt, only
+  the function's own `NOT RUN` fallback is permitted (see Step 3 and Step 5)
 - **A pending WORK_LOG.md delta is batched, not written on every tick that
   finds one** (#6133) — WORK_LOG is append-only/event-driven (unlike
   WORK_PLAN's periodic full-regenerate), so the gate combines two knobs
