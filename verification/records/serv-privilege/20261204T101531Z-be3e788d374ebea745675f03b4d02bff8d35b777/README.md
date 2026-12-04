@@ -32,7 +32,7 @@ M-mode `privilege` programs produce non-empty SERV signatures.**
    exception on unimplemented CSR addresses (`serv_state.v:224`).
 2. **Per-test `RVTEST_CASE` macro selection on unmodified headers
    (`stock-rvtest-case`, 1/16 match, 15/16 timeout).** Of the 16 selected
-   `rv32i_m/privilege` programs, `misalign1-jalr-01.S:28` declares only
+   `rv32i_m/privilege` programs, `misalign1-jalr-01.S:30` declares only
    `def TEST_CASE_1=True` (without `def rvtest_mtrap_routine=True`), because
    `jalr` clears target bit 0 in hardware and takes no trap. When compiled with
    each file's own `RVTEST_CASE` macros (`stock-rvtest-case`),
@@ -48,12 +48,12 @@ M-mode `privilege` programs produce non-empty SERV signatures.**
    five `misalign-{lh,lhu,lw,sh,sw}-01` load/store tests) intentionally raise
    synchronous M-mode traps and require `rvtest_mtrap_routine=True`. In
    `arch_test.h`:
-   - `RVTEST_CODE_BEGIN` (`arch_test.h:2063–2067`) expands
+   - `RVTEST_CODE_BEGIN` (`arch_test.h:1942–1945`) expands
      `RVTEST_TRAP_PROLOG M` — storing `&Mtramptbl_sv` into `mscratch` (`0x340`)
      — and immediately expands `RVTEST_INIT_GPRS`, with no `RVMODEL_*` hook
-     between them (`// RVMODEL_BOOT` on line 2065 is commented out upstream)
+     between them (`// RVMODEL_BOOT` on line 1944 is commented out upstream)
      and `#include "encoding.h"` evaluated after `model_test.h`
-     (`arch_test.h:100`, `encoding.h:3317`).
+     (`arch_test.h:101`, `encoding.h:3317`).
    - `RVTEST_INIT_GPRS` (`arch_test.h:519–526`) unconditionally executes
      `csrw CSR_MIP, x1` (`0x34409073`, `x1 = 0`) whenever
      `rvtest_mtrap_routine` is defined, with no `#ifdef` or YAML guard.
@@ -61,7 +61,7 @@ M-mode `privilege` programs produce non-empty SERV signatures.**
      (`0x340`, `{op26, op22:20} = 4'b1_000`) have `op26=1, op21=0, op20=0`, so
      `serv_decode.v:190,202` sets `csr_valid = 1` and `co_csr_addr = 2'b00`
      (`mscratch`, RF slot 32). The `mip` write overwrites `mscratch` with `0`.
-   - On the first trap, `trap_Mhandler` (`arch_test.h:1156`) swaps `sp` with
+   - On the first trap, `trap_Mhandler` (`arch_test.h:1155–1157`) swaps `sp` with
      `mscratch` (`0`), loads `tentry_addr` relative to address `0` instead of
      `Mtramptbl_sv`, and loops until `+timeout=1000000000` without emitting any
      signature word (`0` words in `SERV-CSR1`).
@@ -77,9 +77,9 @@ M-mode `privilege` programs produce non-empty SERV signatures.**
 
 ## 3. Architectural causes of the three `diag-no-mip` divergences
 
-| Case (`diag-no-mip`) | First diff word (byte) | SERV word | SAIL word | `Mtrampoline` (`mtvec[7]`) | SERV / SAIL traps | Architectural cause(s) |
+| Case (`diag-no-mip`) | First diff word (byte) | SERV word | SAIL word | SERV `Mtrampoline` (`mtvec[7]`) | SERV / SAIL traps | Architectural cause(s) |
 |---|---:|---|---|---|---|---|
-| `misalign-jal-01` | word `3` (byte `12`) | `000008db` | `000008d3` | `0x000005c0` (`1`) | `3` / `4` | **(1) `misa` -> `mtvec` read alias (`mtvec[7]=1`)** sets 24 B trap stride (`0x8db` vs `0x8d3`) and 2-word `deadbeef` gaps; **(2) no illegal-instruction trap in SERV** on `TEST_JAL_OP`'s `0x0000` padding word `0x45130000` at `3:` (`0x4d4`, SAIL `mcause=2`) |
+| `misalign-jal-01` | word `3` (byte `12`) | `000008db` | `000008d3` | `0x000005c0` (`1`) | `3` / `4` | **(1) `misa` -> `mtvec` read alias (`mtvec[7]=1`)** sets 24 B trap stride (`0x8db` vs `0x8d3`) and 2-word `deadbeef` gaps; **(2) no illegal-instruction trap in SERV** on `TEST_JAL_OP`'s `0x0000` padding word `0x45130000` at `3:` (SERV `0x4d4`, SAIL `0x800004d4` with `mcause=2`) |
 | `misalign2-jalr-01` | word `3` (byte `12`) | `000008db` | `000008d3` | `0x00000380` (`1`) | `1` / `1` | **`misa` -> `mtvec` read alias (`mtvec[7]=1`)** sets 24 B trap stride (`0x8db` vs `0x8d3`); `mcause=0`, `rel_mepc=0x60`, `rel_mtval=0x76` match; **matches SAIL (`72/72` words) under `RVMODEL_MTVEC_ALIGN=8`** |
 | `misalign-lw-01` | word `5` (byte `20`) | `000008db` | `000008d3` | `0x00000380` (`1`) | `3` / `3` | **`misa` -> `mtvec` read alias (`mtvec[7]=1`)** sets 24 B trap stride (`0x8db` vs `0x8d3`) and leaves two `deadbeef` canary words after traps #1 and #2; all three `(mcause=4, rel_mepc, rel_mtval)` tuples match; **matches SAIL (`72/72` words) under `RVMODEL_MTVEC_ALIGN=8`** |
 
@@ -92,7 +92,7 @@ M-mode `privilege` programs produce non-empty SERV signatures.**
   0x10`) stride. `sv_Mvect` (`arch_test.h:1277–1281`) packs `T2` into bits
   `[5:2]` of word 0 of each trap record: `(vec_off << 4) | T2 | 3`, producing
   `0x000008db` when `T2 = 0x18` versus `0x000008d3` when `T2 = 0x10`. Because
-  `__H_EXT__` is not defined (`arch_test.h:1530`), only 4 words are stored per
+  `__H_EXT__` is not defined (`arch_test.h:1527–1532`), only 4 words are stored per
   trap even when `trapsig_ptr` advances by 6 words, leaving two `deadbeef`
   canary words between consecutive trap entries.
 - On SERV (`serv_decode.v:190,202`), `CSR_MISA` (`0x301`,
@@ -105,17 +105,21 @@ M-mode `privilege` programs produce non-empty SERV signatures.**
   `Mtrampoline` at an address with **`mtvec[7] = 1`**.
 - Passing the documented model alignment macro `-DRVMODEL_MTVEC_ALIGN=8`
   (`256 B` alignment, `arch_test.h:145–149`) to both DUT and SAIL
-  (`diag-no-mip-mtvec-align8`) moves `Mtrampoline` to `0x400` in
+  (`diag-no-mip-mtvec-align8`) moves the SERV `Mtrampoline` to `0x400` in
   `misalign2-jalr-01` and `misalign-lw-01` (`mtvec[7] = 0`), resolving both to
   exact 72-word matches with SAIL (15/16 match).
 
 ### Mechanism B — Unimplemented illegal-instruction exception in `misalign-jal-01`
 
-- Under `diag-no-mip-mtvec-align8` (`Mtrampoline = 0x600`, `mtvec[7] = 0`),
+- Under `diag-no-mip-mtvec-align8` (SERV `Mtrampoline = 0x600`, `mtvec[7] = 0`),
   `misalign-jal-01` matches SAIL through word `11` (both emit `000008d3` trap
   headers for traps #1 and #2) and first differs at **word `12` (byte offset
   `48`)**: `SERV = 00000000` vs `SAIL = 00000002`.
-- In `TEST_JAL_OP(x2, x10, 0x100, 3f, x1, 0, 2)` (`test_macros.h:842–875`):
+- In `TEST_JAL_OP(x2, x10, 0x100, 3f, x1, 0, 2)` (`test_macros.h:842–875`),
+  steps 1–4 use SERV addresses. The corresponding SAIL PCs are higher by
+  `0x80000000`. Both models record exception PCs relative to their own
+  `rvtest_code_begin` (SERV `0x240`, SAIL `0x80000240`).
+
   1. Label `3:` (`0x4d4`) emits `.fill 2, 1, 0x00` (`0x4d4..0x4d5`) so the
      target `3f + 2` (`0x4d6`, `xori a0, a0, 3`) is 2-byte aligned; `LA(x2, 4f)`
      inside the block then realigns PC to a 32-byte boundary (`0x4e0`) via
@@ -130,9 +134,10 @@ M-mode `privilege` programs produce non-empty SERV signatures.**
      of `xori a0, a0, 3` (`0x4d6..0x4d7`) form the 32-bit word `0x45130000`,
      whose low bits `[1:0] == 2'b00` encode an architecturally illegal
      instruction.
-  5. **SAIL** traps at `0x4d4` with **`mcause = 2` (illegal instruction)**,
+  5. **SAIL** traps at `0x800004d4` with **`mcause = 2` (illegal instruction)**,
      recording trap #3 `[000008d3, 00000002, 00000294, 00000000]` and advancing
-     `mepc` to `0x4dc`, then records trap #4 on `jr sp` (`0x500` -> `0x506`,
+     `mepc` to `0x800004dc`, then records trap #4 on `jr sp`
+     (`0x80000500` -> `0x80000506`,
      `[000008d3, 00000000, 000002c0, 000002c6]`).
   6. **SERV** drops `instr[1:0]` at `serv_decode.v:14` (`input wire [31:2]
      i_wb_rdt`) and has no illegal-instruction term in `serv_state.v:224`

@@ -6,6 +6,7 @@ python3 -I verification/tools/tests/test_serv_privilege_probe.py
 import gzip
 import importlib.util
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -245,6 +246,38 @@ class ServPrivilegeProbeTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(cols[7], "000008d3")
+
+    def test_replay_compares_archive_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            generated = Path(tmp)
+            archived = generated / "archived"
+            archived.mkdir()
+            for directory in (generated, archived):
+                (directory / "isa.tsv").write_text("isa\n")
+                (directory / "divergences.tsv").write_text("divergences\n")
+
+            payload = b"signature words\n"
+            signature = gzip.compress(payload, mtime=0)
+            (generated / "signatures.tsv.gz").write_bytes(signature)
+            compare = ["bash", RUNNER_PATH.with_name("compare_record.sh"), archived]
+            for case, data, expected_status in (
+                ("identical", signature, 0),
+                ("missing trailer", signature[:-8], 1),
+                ("different timestamp", gzip.compress(payload, mtime=1), 1),
+            ):
+                with self.subTest(case=case):
+                    (archived / "signatures.tsv.gz").write_bytes(data)
+                    result = subprocess.run(
+                        compare,
+                        cwd=generated,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(result.returncode, expected_status, result.stderr)
+                    self.assertEqual(
+                        "REPRODUCED" in result.stdout, expected_status == 0
+                    )
 
     def test_committed_serv_privilege_records_if_present(self):
         if not RECORDS_DIR.is_dir():

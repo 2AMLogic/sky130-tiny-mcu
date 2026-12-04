@@ -62,9 +62,5 @@ python3 -I run_privilege_probe.py
 python3 -I export_privilege_probe.py
 
 if [[ -n "${1:-}" ]]; then
-  rec="$(realpath "$1")"
-  cmp isa.tsv "$rec/isa.tsv"
-  cmp divergences.tsv "$rec/divergences.tsv"
-  cmp <(zcat signatures.tsv.gz) <(zcat "$rec/signatures.tsv.gz")
-  echo "REPRODUCED: isa.tsv, divergences.tsv, signatures.tsv.gz match $rec"
+  bash compare_record.sh "$1"
 fi
