@@ -239,7 +239,13 @@ For each pair, keep the host bit period, training edge, payload bytes,
 payload phase and drift identical regardless of the divisor programmed
 by firmware.
 
-With a 1,600-clock training bit, the simulated core programmed 1,581–1,604
+In the paired run, each image consumed 1,536 host-timed completions with
+zero errors or drops. The longest STATUS poll gap was 597 clocks in both
+builds. Completion-to-read latency peaked at 635 clocks with training
+and 637 with the fixed divisor. These figures measure firmware service
+with the modeled receiver. [Paired measurements](../../verification/records/serv-component/20261204T063120Z-6f4e04f09a4340fc7215b3401af4ee809a59a689/README.md)
+
+In the earlier trained-only sweep with a 1,600-clock training bit, the core programmed 1,581–1,604
 clocks per bit. Across 48 runs it consumed all 1,536 modeled frame
 completions in order with the timer interrupt active. The longest interval
 between STATUS polls was 597 clocks and the longest completion-to-DATA-read
