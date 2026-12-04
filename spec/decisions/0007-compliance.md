@@ -56,12 +56,24 @@ M-mode-only core does not implement.
    `ae5f008434b28660ce28dc4ec44b3711d597004e72dcdd6c0bff2ff15739d703`
    (downloaded and hashed 2026-12-03). The fetch script must check that
    digest. Using a different model is a versioned change (Consequences).
-4. **CSR coverage is closed by cocotb tests, not by the suite.** The
-   pinned suite has no Zicsr directory (fact above), so the CSR subset
-   SERV implements is verified by dedicated cocotb testbenches written
-   for the CSR-enabled build against the list in pinned `serv_csr.v`. The RTL issue
-   enumerates that list in its testbench, and this record's gap note is
-   what stops anyone from calling the suite run "full Zicsr coverage".
+4. **Directed CSR coverage.** The pinned suite has no Zicsr directory.
+   The RTL implementation issue must provide cocotb tests for `WITH_CSR=1`,
+   using the address decode in `serv_decode.v`, the local CSR logic in
+   `serv_csr.v` and the register-file mapping in `serv_rf_if.v` at the
+   [SERV pin in decision 0001](0001-core.md).
+
+   - Check the implemented fields of `mstatus`, `mie` and `mcause`,
+     including the effect of the timer-enable bit in `mie` on interrupt delivery.
+   - Write distinct word-aligned values to `mscratch`, `mtvec`, `mepc`
+     and `mtval`. After all four writes, read each CSR and require its
+     own value to verify that the four register-file slots are independent.
+   - In a separate alias diagnostic, seed `mscratch`, write a different
+     value to `mip`, then read `mscratch`. Record its original and observed
+     values. Independent registers preserve the original value. On this
+     pin the read returns the value written to `mip`. Report this result
+     separately from conformance. All 16 stock privilege signatures must
+     still match SAIL.
+
 5. **Privilege-suite subsetting, declared up front**: envcfg tests that
    require S-mode/H-mode are outside an M-mode-only core; the recorded run
    reports them as not-applicable with the reason, rather than silently
