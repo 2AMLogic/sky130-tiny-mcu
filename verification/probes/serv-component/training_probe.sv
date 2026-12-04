@@ -12,6 +12,8 @@ module training_probe #(parameter CSR=1);
   int cycles=0, first_edge, phase, start, ticks, drift, div=0, frame=0, frac=0, ix, sent=0;
   int received=0, drops=0, errors=0, maxwait=0, maxpoll=0, maxreads=0, lastpoll=0,lastread=0;
   int ready_at=0, irqs=0, wakeups=0;
+  bit host_timed;
+  wire signed [31:0] payload_ticks = host_timed ? ticks : div;
   int count_base='hfffff800;
   wire [31:0] count=cycles+count_base;
   reg [31:0] cmp=0;
@@ -37,6 +39,9 @@ module training_probe #(parameter CSR=1);
     if (!$value$plusargs("phase=%d",phase)) $fatal;
     if (!$value$plusargs("ticks=%d",ticks)) $fatal;
     if (!$value$plusargs("drift=%d",drift)) $fatal;
+    // The original service sweep paced completions from the learned divisor.
+    // Paired runs use an independent host clock for both firmware images.
+    host_timed = $test$plusargs("host_timed");
     start=first_edge+12*ticks+phase;
     #10; rst=0;
   end
@@ -82,8 +87,8 @@ module training_probe #(parameter CSR=1);
     arrival=0;
     if(CSR && cycles>=start && sent<32) begin
       frac=frac+100;
-      if(frac>=10*div*(100+drift)) begin
-        frac-=10*div*(100+drift);
+      if(frac>=10*payload_ticks*(100+drift)) begin
+        frac-=10*payload_ticks*(100+drift);
         arrival=1;
       end
     end

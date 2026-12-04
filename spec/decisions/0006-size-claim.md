@@ -62,7 +62,12 @@ The full-MCU target is unmeasured.
    dimensions. Compare against our padless GDS footprint, label the pad
    and memory content on both sides and disclose the external flash and
    board reset source. A package outline or the requested die box cannot
-   supply a missing die measurement.
+   supply a missing die measurement. TI does give a die-size ball-grid
+   array outline for the eight-ball MSPM0C1104 (YCJ0008-C01). Its body
+   measures 1.580–1.620 by 0.841–0.881 mm including I/O and on-chip
+   memory. This dimensioned outline is a commercial reference. The
+   proposed padless MCU still needs its own routed measurement.
+   [TI drawing 4231152/A, p. 68, read 2026-12-04](https://www.ti.com/lit/ds/symlink/mspm0c1104.pdf#page=68)
    Reproduce the mapped core-only areas of record 0002 from the pinned SERV
    checkout with Yosys 0.67+post (`b8e7da6f`). Set `lib` to the absolute path
    of `sky130_fd_sc_hd__tt_025C_1v80.lib` (SHA-256

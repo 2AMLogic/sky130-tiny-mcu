@@ -31,7 +31,8 @@ sed -e 's/rf_width = width \* 2/rf_width = 8/' \
     -e '/^   servant_mux servant_mux/i\   always @(posedge wb_clk) if (!wb_rst && wb_mem_stb && wb_mem_adr >= memsize) $fatal(1, "Out-of-bounds test memory access");' \
     serv/servant/servant.v > servant_isa.v
 for csr in 0 1; do
-  TMPDIR=/tmp timeout 60 yosys -Q -l "core-$csr.log" -q -p "
+  # Keep ABC temporary paths short even when the checkout path is long.
+  TMPDIR=tmp timeout 60 yosys -Q -l "core-$csr.log" -q -p "
     read_verilog -defer serv/rtl/*.v serv/servile/*.v;
     hierarchy -check -top servile -chparam width 1 -chparam rf_width 8 -chparam with_csr $csr -chparam with_c 0 -chparam with_mdu 0;
     synth -flatten -top servile; check -assert;
@@ -53,12 +54,14 @@ sed -e "s@tests/'env'@root/'diag-env'@" -e "s@root/'cases'@root/'diag-cases'@" \
     -e "s@list(pool.map(evaluate,paths))@list(pool.map(evaluate,[p for p in paths if p.parent.parent.name=='privilege']))@" run-isa.py > diag.py
 python3 diag.py > diag.tsv
 
-for program in train poll; do
+for program in train fixed poll; do
+  as_flags=()
   case "$program" in
     train) src="$project/spec/examples/uart-train.S"; isa=rv32i_zicsr ;;
+    fixed) src="$project/spec/examples/uart-train.S"; isa=rv32i_zicsr; as_flags=(--defsym FIXED_DIVISOR=1600) ;;
     poll) src=poll.S; isa=rv32i ;;
   esac
-  riscv64-unknown-elf-as -march="$isa" -mabi=ilp32 -o "$program.o" "$src"
+  riscv64-unknown-elf-as -march="$isa" -mabi=ilp32 "${as_flags[@]}" -o "$program.o" "$src"
   riscv64-unknown-elf-ld -m elf32lriscv --no-relax -T "$project/spec/examples/uart-timer.ld" \
     -Map="$program.map" -o "$program.elf" "$program.o"
   riscv64-unknown-elf-objcopy -O binary --gap-fill=0 --pad-to=0x70 "$program.elf" "$program.bin"
@@ -66,6 +69,7 @@ for program in train poll; do
 done
 train-0/Vtraining_probe +hex=poll.hex +ticks=1600 +edge=1000 +phase=0 +drift=0
 python3 sweep.py > service.tsv
+python3 sweep.py --paired > paired-service.tsv
 python3 -I export.py
 # Optional second argument: a record directory whose archived outputs this run must reproduce.
 if [[ -n "${2:-}" ]]; then

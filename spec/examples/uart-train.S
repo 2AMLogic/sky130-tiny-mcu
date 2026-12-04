@@ -14,8 +14,12 @@ wait_high:
     lw    t4, 0x100(t0)     # Rising edge after eight low bit periods
     sw    t4, 0x104(t0)     # Make the first timer IRQ pending
     sub   t1, t4, t2        # Unsigned elapsed ticks across COUNT wrap
-    srli  t1, t1, 3
-    sw    t1, 8(t0)         # Commit the measured cycles per bit
+    .ifdef FIXED_DIVISOR
+    addi  t1, zero, FIXED_DIVISOR  # Control uses the ideal host bit period
+    .else
+    srli  t1, t1, 3         # Measured cycles per bit
+    .endif
+    sw    t1, 8(t0)
 
     addi  t1, zero, %lo(timer_irq)  # Entire image links below 0x70
     csrw  mtvec, t1

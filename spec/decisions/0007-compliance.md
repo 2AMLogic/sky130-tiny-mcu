@@ -165,13 +165,10 @@ on the `WITH_CSR=1` build. The poll loop consumes each ready byte and
 updates a count and sum. The handler reads COUNT, writes COUNT + 8192 to
 COMPARE (modulo 2³²) and executes `mret`. The default divisor is the
 assemble-time symbol `DIVISOR` = 1,600 clocks per bit, the ideal value for
-10,000 baud at 16 MHz. It is the fixed-divisor control for the training
-image below, so both see the same baud and receive workload. Any other
-rate is a separate qualification point: assemble it with
-`--defsym DIVISOR=<clocks>` and label it by its own baud (256 clocks is
-62,500 baud, not a control for 10,000 baud). The 8192-tick rearm delay is
-an input for the service-time test in record 0004. The image assumes a
-known input bit period and omits auto-baud training.
+10,000 baud at 16 MHz. This count-and-sum application demonstrates a
+workload that fits the firmware window. To build it for a different
+known rate, pass `--defsym DIVISOR=<clocks>`. The paired service test
+in record 0004 uses the two builds of `uart-train.S` described below.
 
 Build from the repository root. The linker script bounds all firmware
 sections to addresses `0x00–0x6f`. The loader takes the flat binary.
@@ -224,16 +221,23 @@ receiver and interrupts masked. The host holds RX idle high until the
 poll loop is running, then sends one 8N1 `0x80` byte, LSB first. The
 start bit and seven zero bits keep RX low for eight bit periods. Firmware
 samples the synchronized level and reads COUNT after each detected edge.
-It writes the unsigned elapsed count divided by eight to DIVISOR, arms the
-timer interrupt, and consumes bytes. The host leaves an idle gap for
+On the rising edge it writes COUNT to COMPARE so the first interrupt is
+pending. It writes the unsigned elapsed count divided by eight to DIVISOR,
+enables timer interrupts, and consumes bytes. The host leaves an idle gap for
 setup. The hardware UART boot protocol still uses `0x55` (0003).
 
 Use the build commands above with `spec/examples/uart-train.S` as the
 source. The 28 RV32 instructions occupy all 112 bytes, including the
 handler at `0x60`. Static data, BSS and worst-case stack are each zero.
 The binary SHA-256 is `e5b7f292f38761880264c183efb455b1d46f11d8cf45069ff5993e23dc2b746a`.
-This image consumes bytes in a register. The separate 108-byte example
-also accumulates their count and sum.
+For the 10,000-baud fixed control, assemble the same source with
+`--defsym FIXED_DIVISOR=1600`. This replaces the division by eight with
+a load of 1,600 at the same address. Both images consume each ready byte
+in a register and jump directly back to polling. They install the same
+timer handler at `0x60` and rearm COMPARE 8,192 ticks after reading COUNT.
+For each pair, keep the host bit period, training edge, payload bytes,
+payload phase and drift identical regardless of the divisor programmed
+by firmware.
 
 With a 1,600-clock training bit, the simulated core programmed 1,581–1,604
 clocks per bit. Across 48 runs it consumed all 1,536 modeled frame

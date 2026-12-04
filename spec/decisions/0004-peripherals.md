@@ -53,12 +53,14 @@ commit, record 0001):
    and RX ready. While DIVISOR is zero, expose the synchronized level and
    inhibit frame reception. After the first nonzero write, start decoding
    on a fresh falling edge. At nominal 16 MHz, the proposed MCU acceptance
-   point is at least 10,000 baud with the timer active. Use the runtime
-   training image in 0007, then repeat with its fixed-divisor image, built
-   with the ideal divisor for the same baud (1,600 clocks at 10,000 baud and
-   16 MHz) and fed the same receive workload, to
-   distinguish training error from RX servicing. A run at any other
-   divisor is a separate rate and not that control. Send distinct back-to-back 8N1
+   point is at least 10,000 baud with the timer active. Also test 9,600 baud
+   for a standard host console. Record that result separately from the
+   10,000-baud minimum. For each rate build `uart-train.S` twice (0007).
+   The control writes the ideal divisor rounded to the nearest clock
+   (1,600 at 10,000 baud and 16 MHz). Both builds see the same training
+   byte and use the same interrupt setup, timer handler and RX poll loop.
+   Replay the same host-timed payload, phase and drift for each pair.
+   Send distinct back-to-back 8N1
    bytes and sweep frame phase relative to both the clock and timer IRQ,
    including drift to each end of the combined ±2% budget. Trace each
    frame completion, STATUS poll and acknowledged DATA read. Record the

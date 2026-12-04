@@ -1,5 +1,5 @@
     .ifndef DIVISOR
-    .set  DIVISOR, 1600     # Clocks per bit: 10,000 baud at 16 MHz (control for 0004)
+    .set  DIVISOR, 1600     # Clocks per bit: 10,000 baud at 16 MHz (count-and-sum application)
     .endif
     .text
     .globl _start
