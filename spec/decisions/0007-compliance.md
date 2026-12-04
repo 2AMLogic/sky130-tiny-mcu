@@ -163,9 +163,15 @@ The [UART/timer example](../examples/uart-timer.S) sets a fixed RX divisor,
 installs a direct-mode timer handler and enables machine timer interrupts
 on the `WITH_CSR=1` build. The poll loop consumes each ready byte and
 updates a count and sum. The handler reads COUNT, writes COUNT + 8192 to
-COMPARE (modulo 2³²) and executes `mret`. The 256 clocks per bit and
-8192-tick rearm delay are inputs for the service-time test in record 0004.
-The image assumes a known input bit period and omits auto-baud training.
+COMPARE (modulo 2³²) and executes `mret`. The default divisor is the
+assemble-time symbol `DIVISOR` = 1,600 clocks per bit, the ideal value for
+10,000 baud at 16 MHz. It is the fixed-divisor control for the training
+image below, so both see the same baud and receive workload. Any other
+rate is a separate qualification point: assemble it with
+`--defsym DIVISOR=<clocks>` and label it by its own baud (256 clocks is
+62,500 baud, not a control for 10,000 baud). The 8192-tick rearm delay is
+an input for the service-time test in record 0004. The image assumes a
+known input bit period and omits auto-baud training.
 
 Build from the repository root. The linker script bounds all firmware
 sections to addresses `0x00–0x6f`. The loader takes the flat binary.
@@ -173,7 +179,7 @@ sections to addresses `0x00–0x6f`. The loader takes the flat binary.
 ```sh
 out=$(mktemp -d)
 riscv64-unknown-elf-as -march=rv32i_zicsr -mabi=ilp32 \
-  -o "$out/uart.o" spec/examples/uart-timer.S
+  ${DIVISOR:+--defsym DIVISOR=$DIVISOR} -o "$out/uart.o" spec/examples/uart-timer.S
 riscv64-unknown-elf-ld -m elf32lriscv --no-relax -T spec/examples/uart-timer.ld \
   -Map="$out/uart.map" -o "$out/uart.elf" "$out/uart.o"
 riscv64-unknown-elf-objdump -d "$out/uart.elf"
@@ -199,8 +205,10 @@ at any point in the poll loop. Neither path calls a function or accesses
 `sp`. The handler uses `t4` as its only writable GPR and its only store
 rearms COMPARE.
 SERV holds the return PC in `mepc` in the private RF region (0002).
-The 112 B image has SHA-256
-`9061855243db426c3e75ea61a3349cabe33c195cf6dcee1722c126ce3ed9eafd`.
+The default (`DIVISOR` = 1,600) 112 B image has SHA-256
+`84e521867324443150c008d690d6a982d96b421c557aa36e27696323361d5a13`.
+With `DIVISOR=256` (62,500 baud) the image has the same layout and
+SHA-256 `9061855243db426c3e75ea61a3349cabe33c195cf6dcee1722c126ce3ed9eafd`.
 The two linked examples establish capacity for those workloads. A claim
 for another workload needs its link map, code and static data sizes, and
 worst-case stack including interrupt entry within the same 112 B.

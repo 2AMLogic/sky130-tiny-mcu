@@ -65,22 +65,53 @@ Synthesis may factor the logic differently. The latch estimate assumes a
 stable address and data during the write phase. Clock-phase generation,
 enable buffering and verification of glitch-free latch writes are extra.
 
-| 256 B mapping | RAM with read/write logic (µm²) | RAM + minimal SERV (µm²) | Occupancy required by subtotal alone in 100,000 µm² | Cell headroom at 70% occupancy (µm²) |
+| 256 B mapping | RAM with read/write logic (µm²) | RAM + configured SERV (µm²) | Occupancy required by subtotal alone in 100,000 µm² | Cell headroom at 70% occupancy (µm²) |
 |---|---:|---:|---:|---:|
-| Plain flops + hold muxes | 83,840 | 91,723 | 91.72% | −21,723 |
-| Enable flops | 81,278 | 89,161 | 89.16% | −19,161 |
-| Byte-gated flops | 65,263 | 73,145 | 73.15% | −3,145 |
-| Latches | 50,528 | 58,411 | 58.41% | 11,589 |
+| Plain flops + hold muxes | 83,840 | 93,058 | 93.06% | −23,058 |
+| Enable flops | 81,278 | 90,496 | 90.50% | −20,496 |
+| Byte-gated flops | 65,263 | 74,481 | 74.48% | −4,481 |
+| Latches | 50,528 | 59,746 | 59.75% | 10,254 |
+
+The core column is the **mapped** pinned Servile top (`width 1`,
+`rf_width 8`, C and MDU off), not the 2.1 kGE figure from another process:
+Yosys 0.67+post (`b8e7da6f`) with `synth -flatten -noabc`, `dfflibmap` and
+`abc` against the TT Liberty (SHA-256 `8e78e144…7135`) gives
+**8,087.76 µm²** with `WITH_CSR=0` (740 cells) and **9,217.59 µm²** with
+`WITH_CSR=1` (881 cells). The table uses the CSR-on figure because the
+timer interrupt and trap handling of record 0001 require it. The script
+is in decision 0006 item 2. Both cell areas exclude the RF, which lives
+in the RAM, and any routing, buffering or timing repair.
 
 The last column budgets non-spacer cells at 0.70 × 100,000 = 70,000 µm²
 in the largest allowed padless bbox. Row 13 permits higher occupancy.
-At 85%, for example, latches leave 26,589 µm². At 70%, charging the
-illustrative 3,810 µm² ring (0005) leaves about 7,779 µm² for the
-configured core's increment over minimal SERV, RF/bus adapter, read
-register, boot logic, timer, UART, GPIO, reset, clock/enable buffers and
-inserted cells. Their mapped areas and the achievable routed density
-are unknown. The byte-gated flop subtotal plus the same ring already
-exceeds 70,000 µm² by about 6,955 µm² before those additions.
+At 70%, the latch array plus configured core and the illustrative
+3,810 µm² ring (0005) use 63,556 µm² and leave **6,444 µm²**
+(70,000 − 50,528.46 − 3,809.90 − 9,217.59). The byte-gated flop
+subtotal plus the same ring already exceeds 70,000 µm² by about
+8,291 µm² before any peripheral.
+
+The blocks not yet costed are estimated below by hand from Liberty cell
+areas (`dfxtp_1` 20.02, `edfxtp_1` 30.03, `ha_1` 12.51, `xor2_1` 8.76
+µm²) at the register widths of record 0004, with no synthesis. They are
+placeholders, uncertain by perhaps ±50%, to be replaced by mapped results.
+
+| Block | Basis | Estimate (µm²) |
+|---|---|---:|
+| Timer | 32 counter flops and increment, 32 enable flops for COMPARE, 32-bit signed compare | 2,700 |
+| UART | 16-bit DIVISOR and bit counter, RX and TX shift/state, synchronizer, data and status | 3,000 |
+| GPIO and pin mux | 4 output/direction/pull bits, input synchronizers, PINMUX | 600 |
+| Boot loader logic | SPI sequencing and handoff state | 1,000 |
+| Bus decode, read register, RF adapter | peripheral select, 8-bit hold register, byte-lane control | 600 |
+| Reset and clock/enable buffers | | 500 |
+| **Total** | | **8,400** |
+
+With the latch array, 59,746 + 3,810 + 8,400 = 71,956 µm², so the design
+needs about **72% non-spacer occupancy** of the 100,000 µm² footprint
+(67.8–76.2% across the ±50% range). The 70% headroom of 6,444 µm² does
+not cover the estimate by about 1,950 µm². Whether a complete design
+routes and closes timing at that density is an implementation check;
+this record does not claim that it does. The ring and the 8,400 µm²
+total are not measurements.
 
 For the dropped 512 B latch proposal, eight
 512:1 read selectors take 1,360 four-input muxes and eight two-input

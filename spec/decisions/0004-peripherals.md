@@ -54,8 +54,11 @@ commit, record 0001):
    inhibit frame reception. After the first nonzero write, start decoding
    on a fresh falling edge. At nominal 16 MHz, the proposed MCU acceptance
    point is at least 10,000 baud with the timer active. Use the runtime
-   training image in 0007, then repeat with its fixed-divisor image to
-   distinguish training error from RX servicing. Send distinct back-to-back 8N1
+   training image in 0007, then repeat with its fixed-divisor image, built
+   with the ideal divisor for the same baud (1,600 clocks at 10,000 baud and
+   16 MHz) and fed the same receive workload, to
+   distinguish training error from RX servicing. A run at any other
+   divisor is a separate rate and not that control. Send distinct back-to-back 8N1
    bytes and sweep frame phase relative to both the clock and timer IRQ,
    including drift to each end of the combined ±2% budget. Trace each
    frame completion, STATUS poll and acknowledged DATA read. Record the

@@ -23,19 +23,24 @@ Reference points, all read **2026-11-19**:
 |---|---|---|
 | SERV published size | 2.1kGE / 164 FF, "minimal configuration", "excluding register file", on "a typical CMOS process"; 198 LUT / 164 FF on iCE40 | olofk/serv `doc/overview.rst` at the pinned commit (record 0001) |
 | GE on this PDK | `sky130_fd_sc_hd__nand2_1` = 3.7536 µm², so SERV's 2.1kGE re-reads to ≈ 0.0079 mm² of raw cells — an **indicative re-read, not our measurement** | PDK liberty, record 0002 sources |
+| Mapped configured core | Servile top, `width 1`, `rf_width 8`, C and MDU off: **8,087.76 µm²** (`WITH_CSR=0`), **9,217.59 µm²** (`WITH_CSR=1`) on `sky130_fd_sc_hd__tt_025C_1v80`; reproduce with the script in item 2 | this repo, Yosys 0.67+post (`b8e7da6f`), 2026-12-04 |
 | Signoff corners shipped by the PDK | at least `tt_025C_1v80`, `ss_100C_1v60`, `ff_n40C_1v95` liberty files | `libs.ref/sky130_fd_sc_hd/lib/` listing, PDK commit `c6d73a35…` (record 0002) |
 | Sibling SoC budget for contrast | 3.8 mm² core budget, 16 KB SRAM | sky130-riscv-soc `spec/soc.md`, read 2026-11-19 |
 
 The 256 B estimates in record 0002 include byte decode, read and write
-selection, and an indicative minimal SERV core. At the maximum 100,000 µm²
-bbox and 70% non-spacer occupancy, 70,000 µm² is available for cells.
-The latch subtotal of 58,411 µm² leaves 11,589 µm² for the rest of the
-MCU. The illustrative ring in 0005 uses 3,810 µm² of that, leaving
-7,779 µm² for its buffers and the remaining logic. The latch subtotal
-exceeds the former 0.05 mm² stretch. The plain-flop, enable-flop and byte-gated flop subtotals alone
-require 91.72%, 89.16% and 73.15% occupancy respectively in that bbox.
-Row 13 sets a floor on occupancy. Whether a denser complete design can
-route and pass timing remains open. The full-MCU target is unmeasured.
+selection and the **mapped** configured SERV core (9,217.59 µm² with
+`WITH_CSR=1`; 8,087.76 µm² with it off). At the maximum 100,000 µm² bbox
+and 70% non-spacer occupancy, 70,000 µm² is available for cells. The
+latch subtotal of 59,746 µm² leaves 10,254 µm². The illustrative ring in
+0005 uses 3,810 µm² of that, leaving 6,444 µm² for the remaining logic.
+The hand estimate of record 0002 for the timer, UART, GPIO, boot, bus and
+buffers is 8,400 µm², so the latch design needs about 72% occupancy
+(67.8–76.2% over the estimate's uncertainty). The latch subtotal
+exceeds the former 0.05 mm² stretch. The plain-flop, enable-flop and
+byte-gated flop subtotals alone require 93.06%, 90.50% and 74.48%
+occupancy respectively in that bbox. Row 13 sets a floor on occupancy.
+Whether a denser complete design can route and pass timing remains open.
+The full-MCU target is unmeasured.
 
 ## Decision
 
@@ -58,6 +63,21 @@ route and pass timing remains open. The full-MCU target is unmeasured.
    and memory content on both sides and disclose the external flash and
    board reset source. A package outline or the requested die box cannot
    supply a missing die measurement.
+   Reproduce the mapped core-only areas of record 0002 from the pinned SERV
+   checkout with Yosys 0.67+post (`b8e7da6f`). Set `lib` to the absolute path
+   of `sky130_fd_sc_hd__tt_025C_1v80.lib` (SHA-256
+   `8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135`).
+   The `Chip area` lines read 8,087.76 and 9,217.59 µm².
+
+   ```sh
+   for csr in 0 1; do
+     yosys -p "read_verilog -defer rtl/*.v servile/*.v;
+       hierarchy -check -top servile -chparam width 1 -chparam rf_width 8 -chparam with_csr $csr -chparam with_c 0 -chparam with_mdu 0;
+       synth -flatten -top servile -noabc;
+       dfflibmap -liberty $lib; abc -exe $(command -v yosys-abc) -liberty $lib;
+       clean; stat -liberty $lib"
+   done
+   ```
 3. **Extract routed non-filler cell area.** The final P&R report supplies the
    snapped core area and the route-stage utilization percentage. From the
    repo root, this example grades the [committed smoke counter](../../verification/records/flow-smoke/20261122T213813Z-7fb324c8f0fe6f3159a1d3e87b6e3875cf537620/place-and-route.json).
@@ -141,8 +161,10 @@ route and pass timing remains open. The full-MCU target is unmeasured.
    instance area over the placement core. [Area-efficiency convention, accessed 2026-12-03](https://github.com/2AMLogic/klayout-tools/blob/d901bc79596215e90d4f9a702bcc35cc4f38d5da/docs/design-evidence-tiers.md#area-efficiency-spec-convention-area-eff).
 
    Use the repo's pinned `klt` and Python environment (klayout-tools
-   0.9.2, KLayout 0.30.12). The [placement fixtures](https://github.com/2AMLogic/sky130-tiny-mcu/pull/6#issuecomment-7387308939)
-   below were graded with these versions. Set `gds` and `top` to the signed-off stream
+   0.9.2, KLayout 0.30.12). The grading procedure below has been exercised by a reviewer on
+   placement fixtures whose inputs are not retained in this repo, so those
+   results are not measurement evidence here; the first routed MCU or
+   a committed fixture set is the evidence. Set `gds` and `top` to the signed-off stream
    and its top-cell name. Grade the original GDS first and keep its bbox,
    including routing. Supply the HD LEF so instance area comes from each
    master's abutment dimensions. The GDS bbox of `inv_1` includes well

@@ -1,8 +1,11 @@
+    .ifndef DIVISOR
+    .set  DIVISOR, 1600     # Clocks per bit: 10,000 baud at 16 MHz (control for 0004)
+    .endif
     .text
     .globl _start
 _start:
     lui   t0, 0x40000       # Peripheral window, shared read-only with the ISR
-    li    t1, 256           # Test stimulus: system clocks per bit
+    li    t1, DIVISOR       # Test stimulus: system clocks per bit
     sw    t1, 8(t0)         # UART DIVISOR
     li    a0, 0             # Received byte count
     li    a1, 0             # Sum of received bytes, modulo 2^32
