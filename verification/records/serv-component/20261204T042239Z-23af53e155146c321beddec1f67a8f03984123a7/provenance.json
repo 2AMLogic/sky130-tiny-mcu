@@ -1,0 +1,16 @@
+{
+  "commit": "23af53e155146c321beddec1f67a8f03984123a7",
+  "pdk_revision": "n/a, no PDK used",
+  "tool_versions": {
+    "yosys": "Yosys 0.67+post (git sha1 b8e7da6f40ae8f552c116bf6c359b07c6533e159, Release, GNU /usr/bin/c++ 13.3.0)",
+    "verilator": "Verilator 5.050 2026-07-01 rev vUNKNOWN-built20261129",
+    "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)",
+    "riscv64-unknown-elf-gcc": "riscv64-unknown-elf-gcc (g6afcc4f6d) 16.1.0",
+    "riscv64-unknown-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726"
+  },
+  "command": "bash replay.sh /path/to/sky130-tiny-mcu (inputs and invocation in README.md)",
+  "serv": "f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8",
+  "riscv-arch-test": "9bceaf5c02fa1131625bc6228b834e9e884c5801",
+  "sail-riscv.tar.gz_sha256": "ae5f008434b28660ce28dc4ec44b3711d597004e72dcdd6c0bff2ff15739d703",
+  "uart-train.bin_sha256": "e5b7f292f38761880264c183efb455b1d46f11d8cf45069ff5993e23dc2b746a"
+}

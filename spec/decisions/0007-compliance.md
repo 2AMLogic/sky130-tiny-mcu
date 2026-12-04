@@ -67,7 +67,9 @@ M-mode-only core does not implement.
    reports them as not-applicable with the reason, rather than silently
    skipping. With `COMPRESSED=0`, also record
    `misalign1-cjalr-01.S` and `misalign1-cjr-01.S` as inapplicable
-   because they require compressed jump instructions. The applicable
+   because they require compressed jump instructions. Exclude the 13
+   `*envcfg*` programs at this pin for their feature predicates (including
+   unsupported environment configuration extensions or privilege modes). The applicable
    `ecall`/`ebreak`/misaligned-trap tests must pass
    (`WITH_CSR=1` gives machine traps; the fallback `WITH_CSR=0` build
    reduces the compliance target to `I` + `Zifencei`).
@@ -102,6 +104,26 @@ M-mode-only core does not implement.
    ISA configuration and per-test pass/fail or justified exclusions in
    `verification/records/`. Publish a product boot/execution pass only when
    both loads execute on the MCU map for the configuration being reported.
+
+### Results on the pinned core, 2026-12-04
+
+On a simulation platform with an 8-bit private RF port and 2 MiB of test
+memory, all 38 I programs and `Fencei.S` produced complete signatures
+matching the pinned SAIL model with CSRs enabled and disabled. Each
+enabled test used its own linked signature range. These runs exercised
+the suite directly using SERV's plugin environments. RISCOF qualification
+and the four product-loader runs in Decision 7 remain open.
+
+With CSRs enabled, SAIL completed all 16 applicable privilege programs.
+SERV returned zero signature words before timeout in each. In
+`ecall.S`, the trap prologue installs its save-area pointer in `mscratch`.
+The suite's register initializer then writes zero to `mip` (0x344).
+SERV's partial CSR decode aliases that write to `mscratch` (0x340).
+The handler repeatedly dispatches through the wrong address. Omitting
+only that initialization in a diagnostic copy for both models yielded
+13 matching signatures and three differing signatures. All 16 original
+tests remain required. The record includes both sets of signatures and
+the outstanding cases. [Component measurements](../../verification/records/serv-component/20261204T042239Z-23af53e155146c321beddec1f67a8f03984123a7/README.md) · [Privilege harness investigation](https://github.com/2AMLogic/sky130-tiny-mcu/issues/59)
 
 ### A control loop that fits the firmware window
 
@@ -187,6 +209,32 @@ the timer. A workload claiming both inputs must measure both polling gaps
 under that load. Error-free baud, service time and the retraining interval
 still require the integrated UART and timer.
 
+### Software auto-baud with the timer interrupt enabled
+
+The [runtime training image](../examples/uart-train.S) starts with a fresh
+receiver and interrupts masked. The host holds RX idle high until the
+poll loop is running, then sends one 8N1 `0x80` byte, LSB first. The
+start bit and seven zero bits keep RX low for eight bit periods. Firmware
+samples the synchronized level and reads COUNT after each detected edge.
+It writes the unsigned elapsed count divided by eight to DIVISOR, arms the
+timer interrupt, and consumes bytes. The host leaves an idle gap for
+setup. The hardware UART boot protocol still uses `0x55` (0003).
+
+Use the build commands above with `spec/examples/uart-train.S` as the
+source. The 28 RV32 instructions occupy all 112 bytes, including the
+handler at `0x60`. Static data, BSS and worst-case stack are each zero.
+The binary SHA-256 is `e5b7f292f38761880264c183efb455b1d46f11d8cf45069ff5993e23dc2b746a`.
+This image consumes bytes in a register. The separate 108-byte example
+also accumulates their count and sum.
+
+With a 1,600-clock training bit, the simulated core programmed 1,581–1,604
+clocks per bit. Across 48 runs it consumed all 1,536 modeled frame
+completions in order with the timer interrupt active. The longest interval
+between STATUS polls was 597 clocks and the longest completion-to-DATA-read
+latency was 637 clocks. The stimulus supplied payload completions at the
+measured divisor and at ±2% of that period. Physical serial decoding,
+contact latency and retraining over PVT still require the MCU. [Stimulus and per-run measurements](../../verification/records/serv-component/20261204T042239Z-23af53e155146c321beddec1f67a8f03984123a7/README.md)
+
 ## Alternatives considered
 
 - **Chasing the suite's default branch** (`act4`, the ACT framework).
@@ -207,10 +255,9 @@ still require the integrated UART and timer.
 
 ## Consequences
 
-- The future ISA-run harness inherits a fully named suite and SAIL model
-  pin; nothing there is left to taste. No riscof or SAIL flow exists in the
-  repository yet (the merged #2 harness is the smoke counter only), so
-  every MCU signature remains pending.
+- The MCU harness inherits the suite and SAIL pins. It must account for
+  the observed privilege initialization failure and repeat the ISA and
+  product integration checks in Decisions 5–8.
 - The compliance run is the ISA-level verification of the core row of
   `spec/target-spec.md`; passing the applicable suites and, for the enabled build, the cocotb CSR tests is what
   "passes the architectural tests" means everywhere in this repo.

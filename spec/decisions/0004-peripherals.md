@@ -49,14 +49,21 @@ commit, record 0001):
    drift) stays within a proposed ±2%. Retrain with a known pattern after
    clock-source or operating-point changes, between boot attempts and before
    that budget expires during runtime. Qualify rates using the actual SERV
-   polling loop and synchronized RX. Run the linked image in record 0007,
-   with the divisor set for the test rate. Send distinct back-to-back 8N1
+   polling loop and synchronized RX. At application handoff clear DIVISOR
+   and RX ready. While DIVISOR is zero, expose the synchronized level and
+   inhibit frame reception. After the first nonzero write, start decoding
+   on a fresh falling edge. At nominal 16 MHz, the proposed MCU acceptance
+   point is at least 10,000 baud with the timer active. Use the runtime
+   training image in 0007, then repeat with its fixed-divisor image to
+   distinguish training error from RX servicing. Send distinct back-to-back 8N1
    bytes and sweep frame phase relative to both the clock and timer IRQ,
    including drift to each end of the combined ±2% budget. Trace each
-   frame completion and acknowledged DATA read. Compare the longest read
-   gap with the shortest transmitted frame (ten bit periods), and verify
-   each byte is consumed in order by the next frame completion, including
-   a read coincident with that completion. For each
+   frame completion, STATUS poll and acknowledged DATA read. Record the
+   longest STATUS polling interval, consecutive DATA-read interval and
+   completion-to-consumption latency separately. For each completed byte
+   require its DATA read by the next completion, including a read
+   coincident with that completion. Compare the latency against the
+   shortest transmitted frame (ten bit periods). For each
    qualified baud, report frame count and errors, longest service gap,
    interrupt load and maximum interval before retraining. Until then there
    is no guaranteed baud rate or PVT-wide accuracy. TX uses pin 5 when

@@ -178,6 +178,15 @@ The sizing and translation follow the pinned RTL, checked in both configurations
 [byte-address arbitration](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/servile/servile_rf_mem_if.v),
 [Serving integration example](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/serving/serving.v).
 
+In Icarus, the pinned adapter mapped all 128 legal RF byte indices in
+the disabled build and all 144 in the enabled build to distinct expected
+bytes. An RF write interrupted each of the four byte beats of a read at
+each of the 28 firmware word addresses. All 112 stalled reads per build
+returned the original word using synchronous memory that held its last
+read value. Full CPU address rejection belongs to the MCU wrapper.
+Latch timing and retention across ten views require its routed array.
+[Adapter stimulus and results, 2026-12-04](../../verification/records/serv-component/20261204T042239Z-23af53e155146c321beddec1f67a8f03984123a7/README.md)
+
 ## Alternatives considered
 
 - **SRAM macro** (1 KB `sky130_sram_1rw1r` or larger). Rejected with the
