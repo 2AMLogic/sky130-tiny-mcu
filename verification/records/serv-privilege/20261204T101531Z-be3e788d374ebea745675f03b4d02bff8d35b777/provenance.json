@@ -1,0 +1,14 @@
+{
+  "commit": "be3e788d374ebea745675f03b4d02bff8d35b777",
+  "pdk_revision": "n/a, no PDK used (RTL simulation only)",
+  "tool_versions": {
+    "verilator": "Verilator 5.050 2026-07-01 rev vUNKNOWN-built20261123",
+    "riscv64-unknown-elf-gcc": "riscv64-unknown-elf-gcc (g6afcc4f6d) 16.1.0",
+    "riscv64-unknown-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726",
+    "python3": "Python 3.12.3"
+  },
+  "command": "cp /path/to/sky130-tiny-mcu/verification/probes/serv-privilege/* . && JOBS=2 bash replay.sh",
+  "serv": "f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8",
+  "riscv-arch-test": "9bceaf5c02fa1131625bc6228b834e9e884c5801",
+  "sail-riscv.tar.gz_sha256": "ae5f008434b28660ce28dc4ec44b3711d597004e72dcdd6c0bff2ff15739d703"
+}
