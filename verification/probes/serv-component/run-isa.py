@@ -38,8 +38,11 @@ def evaluate(src):
         ref=(out/'ref.sig').read_text().splitlines()
         assert len(ref)*4==sigsize and all(re.fullmatch(r'[0-9a-fA-F]{8}',s) for s in ref)
         results.extend([str(sigsize),hashlib.sha256((out/'ref.sig').read_bytes()).hexdigest()])
+        # The pinned Verilog model stores file names in 1024-bit registers.
+        # Pass names relative to the replay directory so long checkouts fit.
+        case_dir = out.relative_to(root)
         for csr in ([1] if privileged else [0,1]):
-            log=cmd([root/f'v-isa-{csr}/Vservant_sim','+timeout=1000000000',f'+firmware={out}/dut.hex',f'+signature={out}/dut{csr}.sig'])
+            log=cmd([root/f'v-isa-{csr}/Vservant_sim','+timeout=1000000000',f'+firmware={case_dir}/dut.hex',f'+signature={case_dir}/dut{csr}.sig'])
             s=(out/f'dut{csr}.sig').read_text().splitlines()
             (out/f'dut{csr}.log').write_text(log)
             results.append(('match' if s==ref and 'Test complete' in log else f'MISMATCH({len(s)} words)'))
