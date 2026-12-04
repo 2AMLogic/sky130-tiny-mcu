@@ -9,6 +9,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-04
+
+- **PR #63**: test: record SERV privilege-harness signatures and CSR alias causes
+- **Issue #59** (closed): Resolve the pinned privilege-test harness's mip write on SERV
+
 ### 2026-11-30
 
 - **PR #55**: test: stage test-setup-env's subject copy; drop the live .venv stash
