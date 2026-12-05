@@ -9,8 +9,14 @@ _None yet._
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #68**: fix: run verification tool tests in CI via unittest discovery
+- **Issue #67** (closed): Use unittest discovery for verification tool tests in CI
+
 ### 2026-12-04
 
+- **PR #66**: Install Repo Skills 0.27.8
 - **PR #63**: test: record SERV privilege-harness signatures and CSR alias causes
 - **Issue #59** (closed): Resolve the pinned privilege-test harness's mip write on SERV
 
