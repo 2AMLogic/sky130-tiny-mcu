@@ -1,7 +1,8 @@
 # 0007 — Compliance: riscv-arch-test 3.10.0 (pinned) via riscof, SAIL reference
 
 - **Status**: proposed — **deferred from ratification** (operator ruling
-  2026-12-05, PR #6). It stays `proposed` until the MCU implementation and
+  2026-12-05, PR #6). Its 39-signature `I`/`Zifencei` result is the evidence
+  for the ratified row-2 ISA base; the record as a whole stays deferred. It stays `proposed` until the MCU implementation and
   routed measurements it depends on exist; a later PR then re-reviews it
   with fresh engineering and market keys. No target value changed.
 - **Supersedes**: the README draft row "Compliance: passes the RISC-V
@@ -86,6 +87,13 @@ M-mode-only core does not implement.
    `ecall`/`ebreak`/misaligned-trap tests must pass
    (`WITH_CSR=1` gives machine traps; the fallback `WITH_CSR=0` build
    reduces the compliance target to `I` + `Zifencei`).
+   *Disclosure, no change to the criterion:* the later
+   [serv-privilege record](../../verification/records/serv-privilege/20261204T101531Z-be3e788d374ebea745675f03b4d02bff8d35b777/README.md)
+   (20261204T101531Z, section 1) finds that no unmodified suite + unmodified
+   core configuration produces all 16 stock signatures (stock-rvtest-case 1/16
+   match; `diag-no-mip-mtvec-align8`, diagnostic only, 15/16). The "all 16 match
+   SAIL" criterion therefore stays required but cannot be met as written; closing
+   it needs a qualifying environment ([#59](https://github.com/2AMLogic/sky130-tiny-mcu/issues/59)) or a superseding decision record that records a diagnosed exclusion, not an edit here.
 6. **ISA harness memory.** Run each applicable ELF on the pinned SERV
    configuration in a simulation harness with private RF and testbench
    instruction/data RAM. Map the ELF at its linked addresses, including
@@ -136,7 +144,7 @@ The handler repeatedly dispatches through the wrong address. Omitting
 only that initialization in a diagnostic copy for both models yielded
 13 matching signatures and three differing signatures. All 16 original
 tests remain required. The record includes both sets of signatures and
-the outstanding cases. [Component measurements](../../verification/records/serv-component/20261204T042239Z-23af53e155146c321beddec1f67a8f03984123a7/README.md) · [Privilege harness investigation](https://github.com/2AMLogic/sky130-tiny-mcu/issues/59)
+the outstanding cases. These counts are superseded by the later [serv-privilege record](../../verification/records/serv-privilege/20261204T101531Z-be3e788d374ebea745675f03b4d02bff8d35b777/README.md) (stock-rvtest-case 1/16; diag-no-mip-mtvec-align8 15/16). [Component measurements](../../verification/records/serv-component/20261204T042239Z-23af53e155146c321beddec1f67a8f03984123a7/README.md) · [Privilege harness investigation](https://github.com/2AMLogic/sky130-tiny-mcu/issues/59)
 
 ### A control loop that fits the firmware window
 
