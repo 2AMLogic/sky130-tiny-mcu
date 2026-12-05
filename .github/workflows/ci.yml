@@ -78,8 +78,7 @@ jobs:
       - name: Records linter and its fixture test
         run: |
           python3 -I verification/tools/lint_records.py
-          python3 -I verification/tools/tests/test_lint_records.py
-          python3 -I verification/tools/tests/test_run_flow_smoke.py
+          python3 -I -m unittest discover -s verification/tools/tests -v
       - name: setup-env check-mode fixture test (issue #21)
         # Hermetic: every tool is a stub, so this runs on the bare runner and
         # pins both --check (simulation pins only, the shape this job needs)
