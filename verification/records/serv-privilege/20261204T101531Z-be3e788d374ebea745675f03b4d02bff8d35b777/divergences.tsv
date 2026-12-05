@@ -1,0 +1,5 @@
+environment	test	mtrampoline_addr	mtvec_bit7	first_diff_word	first_diff_byte	serv_word	sail_word	serv_traps	sail_traps	architectural_cause
+diag-no-mip	misalign-jal-01	000005c0	1	3	12	000008db	000008d3	3	4	SERV aliases csrr misa(0x301)->mtvec(0x305); Mtrampoline[7]=1 sets H-mode 24B trap stride (0x8db vs 0x8d3) and leaves 2-word gaps; SAIL traps with illegal-instruction (mcause=2) on TEST_JAL_OP 0x0000 padding word at 3:; SERV drops instr[1:0] and implements no illegal-insn trap
+diag-no-mip	misalign-lw-01	00000380	1	5	20	000008db	000008d3	3	3	SERV aliases csrr misa(0x301)->mtvec(0x305); Mtrampoline[7]=1 sets H-mode 24B trap stride (0x8db vs 0x8d3) and leaves 2-word gaps
+diag-no-mip	misalign2-jalr-01	00000380	1	3	12	000008db	000008d3	1	1	SERV aliases csrr misa(0x301)->mtvec(0x305); Mtrampoline[7]=1 sets H-mode 24B trap stride (0x8db vs 0x8d3) and leaves 2-word gaps
+diag-no-mip-mtvec-align8	misalign-jal-01	00000600	0	12	48	00000000	00000002	3	4	SAIL traps with illegal-instruction (mcause=2) on TEST_JAL_OP 0x0000 padding word at 3:; SERV drops instr[1:0] and implements no illegal-insn trap

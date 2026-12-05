@@ -132,8 +132,7 @@ queue entries and pushes to `main`:
 | without cocotb, `make smoke` must fail | the fail-not-skip guard, exercised against the runner's bare `python3` |
 | `make -C verification smoke` | the smoke test, on a clean checkout, writing a record |
 | `python3 -I verification/tools/lint_records.py` | the records tree (including the record the run just wrote) |
-| `python3 -I verification/tools/tests/test_lint_records.py` | the linter against its good/bad fixtures |
-| `python3 -I verification/tools/tests/test_run_flow_smoke.py` | the flow-smoke gate grading against its passing/negative envelope fixtures (no PDK or EDA tools needed) |
+| `python3 -I -m unittest discover -s verification/tools/tests -v` | every `test*.py` module under `tools/tests/`, discovered rather than listed, so a new module runs without a workflow edit -- today the linter against its good/bad fixtures, the flow-smoke gate grading against its passing/negative envelope fixtures, and the SERV privilege-probe tests (no PDK or EDA tools needed) |
 | `scripts/tests/test-setup-env.sh` | the two check modes of `setup-env.sh`, on a hermetic stub toolchain |
 
 PDK-heavy legs (synthesis, P&R, DRC, LVS, ERC) stay out of hosted CI — the
