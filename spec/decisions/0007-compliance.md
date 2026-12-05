@@ -1,8 +1,9 @@
 # 0007 — Compliance: riscv-arch-test 3.10.0 (pinned) via riscof, SAIL reference
 
-- **Status**: proposed — flips to `RATIFIED` in this PR after the two
-  independent reviews (engineering and market) required by the repo
-  instructions.
+- **Status**: proposed — **deferred from ratification** (operator ruling
+  2026-12-05, PR #6). It stays `proposed` until the MCU implementation and
+  routed measurements it depends on exist; a later PR then re-reviews it
+  with fresh engineering and market keys. No target value changed.
 - **Supersedes**: the README draft row "Compliance: passes the RISC-V
   architectural tests for the implemented base" in its version-free form.
 - **Superseded by**: none.

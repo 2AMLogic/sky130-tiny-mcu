@@ -1,8 +1,9 @@
 # 0003 — Program storage: SPI-flash copy-boot at reset, flash pins become GPIO
 
-- **Status**: proposed — flips to `RATIFIED` in this PR after the two
-  independent reviews (engineering and market) required by the repo
-  instructions.
+- **Status**: proposed — **deferred from ratification** (operator ruling
+  2026-12-05, PR #6). It stays `proposed` until the MCU implementation and
+  routed measurements it depends on exist; a later PR then re-reviews it
+  with fresh engineering and market keys. No target value changed.
 - **Supersedes**: the README draft row "Program storage: boot from external
   SPI flash / Stretch: optional mask ROM"; the mask-ROM stretch is dropped
   with its cost stated.

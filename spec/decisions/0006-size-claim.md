@@ -1,8 +1,9 @@
 # 0006 — The size claim: what is measured, against what, reproducibly
 
-- **Status**: proposed — flips to `RATIFIED` in this PR after the two
-  independent reviews (engineering and market) required by the repo
-  instructions.
+- **Status**: proposed — **deferred from ratification** (operator ruling
+  2026-12-05, PR #6). It stays `proposed` until the MCU implementation and
+  routed measurements it depends on exist; a later PR then re-reviews it
+  with fresh engineering and market keys. No target value changed.
 - **Supersedes**: the README draft row "AREA: ≤ 0.10 mm² core, RAM included
   / Stretch: ≤ 0.05 mm²" in its method-free form.
 - **Superseded by**: none.

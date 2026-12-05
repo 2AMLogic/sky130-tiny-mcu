@@ -1,8 +1,9 @@
 # 0002 — Memory: 256 B single-port standard-cell RAM, register file included
 
-- **Status**: proposed — flips to `RATIFIED` in this PR after the two
-  independent reviews (engineering and market) required by the repo
-  instructions.
+- **Status**: proposed — **deferred from ratification** (operator ruling
+  2026-12-05, PR #6). It stays `proposed` until the MCU implementation and
+  routed measurements it depends on exist; a later PR then re-reviews it
+  with fresh engineering and market keys. No target value changed.
 - **Supersedes**: the README draft row "RAM: 256 bytes / Stretch: 1 KB" in
   its implementation-agnostic form; the 1 KB stretch is dropped.
 - **Superseded by**: none.
@@ -77,7 +78,7 @@ The core column is the **mapped** pinned Servile top (`width 1`,
 Yosys 0.67+post (`b8e7da6f`) with `synth -flatten -noabc`, `dfflibmap` and
 `abc` against the TT Liberty (SHA-256 `8e78e144…7135`) gives
 **8,087.76 µm²** with `WITH_CSR=0` (740 cells) and **9,217.59 µm²** with
-`WITH_CSR=1` (881 cells). The table uses the CSR-on figure because the
+`WITH_CSR=1` (881 cells). Count convention: 740 and 881 are Yosys `stat` cell totals, which include 13 and 14 `$scopeinfo` entries; the mapped library instances are 727 and 867. The table uses the CSR-on figure because the
 timer interrupt and trap handling of record 0001 require it. The script
 is in decision 0006 item 2. Both cell areas exclude the RF, which lives
 in the RAM, and any routing, buffering or timing repair.

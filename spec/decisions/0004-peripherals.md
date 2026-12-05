@@ -1,8 +1,9 @@
 # 0004 — Peripherals: one timer, one UART; an explicit absent-list
 
-- **Status**: proposed — flips to `RATIFIED` in this PR after the two
-  independent reviews (engineering and market) required by the repo
-  instructions.
+- **Status**: proposed — **deferred from ratification** (operator ruling
+  2026-12-05, PR #6). It stays `proposed` until the MCU implementation and
+  routed measurements it depends on exist; a later PR then re-reviews it
+  with fresh engineering and market keys. No target value changed.
 - **Supersedes**: the README draft row "Peripherals: one timer, one UART"
   in its unenumerated form.
 - **Superseded by**: none.

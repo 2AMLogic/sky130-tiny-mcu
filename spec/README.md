@@ -18,9 +18,13 @@ Proposed specification and decision records for the sky130-tiny-mcu block.
   | [0007](decisions/0007-compliance.md) | Compliance (riscv-arch-test 3.10.0 pinned, riscof + SAIL) |
 
 After Judge approval and fresh independent engineering and market reviews
-of the revised head, the operator decides ratification. On approval,
-update the opening description in this index, the root README’s
-`Target specification (proposed)` heading, and the status lines in
-[target-spec.md](target-spec.md) and all seven records to `RATIFIED`
-in the same PR before merge. Later changes to a ratified row require a
+of the revised head, the operator decides ratification. Under the
+operator ruling of 2026-12-05 only row 1 (Core) and the ISA base of row 2
+are in scope for ratification now (see
+[Ratification scope](target-spec.md#ratification-scope)); rows 3–13 and
+records 0002–0007 are deferred and stay `proposed`. On approval, update
+the status lines in [target-spec.md](target-spec.md) and record 0001 to
+`RATIFIED` in the same PR before merge, and scope the opening description
+in this index and the root README’s `Target specification (proposed)`
+heading to the ratified rows. Later changes to a ratified row require a
 superseding decision record.
