@@ -86,3 +86,22 @@ SAIL extraction, Servant adaptation and `v-isa-0` build steps of
 `serv-privilege/run_privilege_probe.py`, `run_csr_off.py`; then
 `bash run-trap-probe.sh > trap-probe.tsv` (the runner checks every step: it exits non-zero on a failed build, simulator run or signature conversion, requires `Test complete` for the nine halting cases and the simulation timeout for the three jumps; the archived `trap-probe.tsv` was regenerated unchanged with it) and
 `FORCED=1 python3 -I run_csr_off.py`.
+
+## Addendum (Doctor, PR #6): interpretation qualified after Judge re-runs
+
+The raw rows above are unchanged. Two readings are qualified; the Judge's
+re-runs are reported in PR #6 comment 7493024265 and are not archived here.
+
+- **`lh` / "same zero-fill".** The archived input `0x04030201` cannot
+  distinguish zero from sign extension. With the first scratch word
+  `0x04ff0201`, `CASE_lh_off1` returned result bytes `02 ff ff ff`
+  (`a0 = 0xffffff02`): both halfword bytes lie inside the addressed word and a
+  signed `LH` extends bit 15. The measured word-boundary truncation (bytes past
+  the word are not fetched from the next word) is separate from signed
+  extension.
+- **Jumps.** "Does not reach the halt" describes the three checked-in
+  programs. A control with `a1` set to an aligned continuation and the jump
+  taken to `base + 2` (`jr a1` stored at word-aligned `base`) reached the halt
+  for JAL, JALR and taken BEQ (emitted `6174`, `Test complete`). Execution
+  after a misaligned jump is undefined and depends on the words fetched; it is
+  not shown to hang unconditionally.
