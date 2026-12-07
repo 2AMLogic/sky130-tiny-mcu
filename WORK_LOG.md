@@ -9,6 +9,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #74**: fix: make package.json scripts run the smoke test and records linter
+- **Issue #12** (closed): Remove or make honest the package.json stub: scripts exit 0 without checking anything
+
 ### 2026-12-05
 
 - **PR #68**: fix: run verification tool tests in CI via unittest discovery
