@@ -41,7 +41,7 @@ def evaluate(src):
         # The pinned Verilog model stores file names in 1024-bit registers.
         # Pass names relative to the replay directory so long checkouts fit.
         case_dir = out.relative_to(root)
-        for csr in ([1] if privileged else [0,1]):
+        for csr in ([int(c) for c in os.environ['CSRS'].split(',')] if 'CSRS' in os.environ else [1] if privileged else [0,1]):
             log=cmd([root/f'v-isa-{csr}/Vservant_sim','+timeout=1000000000',f'+firmware={case_dir}/dut.hex',f'+signature={case_dir}/dut{csr}.sig'])
             s=(out/f'dut{csr}.sig').read_text().splitlines()
             (out/f'dut{csr}.log').write_text(log)
@@ -49,6 +49,6 @@ def evaluate(src):
     except Exception as e:
         results.append('ERROR '+str(e).replace('\n',' ')[:550])
     print('\t'.join(results),flush=True)
-paths=sorted(p for p in (tests/'rv32i_m').glob('*/src/*.S') if p.parent.parent.name in {'I','Zifencei','privilege'} and 'envcfg' not in p.stem and '-cj' not in p.stem)
+paths=sorted(p for p in (tests/'rv32i_m').glob('*/src/*.S') if p.parent.parent.name in os.environ.get('SUITES','I,Zifencei,privilege').split(',') and 'envcfg' not in p.stem and '-cj' not in p.stem)
 with ThreadPoolExecutor(int(os.environ.get("JOBS","2"))) as pool:
     list(pool.map(evaluate,paths))
