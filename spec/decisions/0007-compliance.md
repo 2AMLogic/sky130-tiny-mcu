@@ -91,9 +91,9 @@ M-mode-only core does not implement.
    [serv-privilege record](../../verification/records/serv-privilege/20261204T101531Z-be3e788d374ebea745675f03b4d02bff8d35b777/README.md)
    (20261204T101531Z, section 1) finds that no unmodified suite + unmodified
    core configuration produces all 16 stock signatures (stock-rvtest-case 1/16
-   match; `diag-no-mip-mtvec-align8`, diagnostic only, 15/16). The "all 16 match
-   SAIL" criterion therefore stays required but cannot be met as written; closing
-   it needs a qualifying environment ([#59](https://github.com/2AMLogic/sky130-tiny-mcu/issues/59)) or a superseding decision record that records a diagnosed exclusion, not an edit here.
+   match; `diag-no-mip-mtvec-align8`, diagnostic only, 15/16). All 16 stock signatures must match
+   SAIL in a qualifying environment. Changing it requires a superseding
+   decision record that documents any diagnosed exclusion. [Privilege harness investigation](https://github.com/2AMLogic/sky130-tiny-mcu/issues/59)
 6. **ISA harness memory.** Run each applicable ELF on the pinned SERV
    configuration in a simulation harness with private RF and testbench
    instruction/data RAM. Map the ELF at its linked addresses, including
@@ -135,8 +135,9 @@ enabled test used its own linked signature range. These runs exercised
 the suite directly using SERV's plugin environments. RISCOF qualification
 and the four product-loader runs in Decision 7 remain open.
 
-With CSRs enabled, SAIL completed all 16 applicable privilege programs.
-SERV returned zero signature words before timeout in each. In
+The original `stock` run enabled the trap prologue for all 16 applicable
+privilege programs. With CSRs enabled, SAIL completed all 16 and SERV timed
+out before emitting a signature in each. In
 `ecall.S`, the trap prologue installs its save-area pointer in `mscratch`.
 The suite's register initializer then writes zero to `mip` (0x344).
 SERV's partial CSR decode aliases that write to `mscratch` (0x340).

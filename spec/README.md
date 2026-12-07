@@ -1,9 +1,9 @@
 # spec
 
 The ratified targets for sky130-tiny-mcu are row 1 (Core) and the tested
-RV32I instruction subset with Zifencei in row 2 (`WITH_CSR=0`). The CSR/trap
-subset of row 2 and rows 3–13 are deferred, and decision records 0002–0007
-remain `proposed`. [Ratification scope](target-spec.md#ratification-scope)
+RV32I instruction subset with Zifencei in row 2 (`WITH_CSR=0`). ECALL and EBREAK
+do not trap. The CSR/trap subset of row 2 and rows 3–13 are deferred, and
+decision records 0002–0007 remain `proposed`. [Ratification scope](target-spec.md#ratification-scope)
 
 - **[target-spec.md](target-spec.md)** — the parameter table (target /
   fallback / stretch / verification per row), pin mux, memory map, and the
