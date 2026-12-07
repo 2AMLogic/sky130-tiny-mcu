@@ -147,8 +147,8 @@ commit, record 0001):
 
 - Peripheral area is small but nonzero and lands in the flow reports that
   feed the AREA row; no peripheral exists that is not in this record.
-- The register map above is frozen by ratification; changes are new
-  decision records, so firmware written against it stays valid.
+- Ratifying row 8 will freeze this register map. Later changes require a
+  new decision record so firmware written against the map stays valid.
 - Exercise timer IRQ entry, a late compare write, rearming across wrap, return, and
   UART ready, divisor and framing in the peripheral bench. The MCU smoke
   firmware in record 0007 targets these registers and the RAM map of 0002.

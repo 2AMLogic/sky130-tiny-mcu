@@ -85,8 +85,8 @@ M-mode-only core does not implement.
    `*envcfg*` programs at this pin for their feature predicates (including
    unsupported environment configuration extensions or privilege modes). The applicable
    `ecall`/`ebreak`/misaligned-trap tests must pass
-   (`WITH_CSR=1` gives machine traps; the fallback `WITH_CSR=0` build
-   reduces the compliance target to `I` + `Zifencei`).
+   in the proposed `WITH_CSR=1` build. The ratified `WITH_CSR=0` build
+   has a compliance target of `I` + `Zifencei`.
    *Disclosure, no change to the criterion:* the later
    [serv-privilege record](../../verification/records/serv-privilege/20261204T101531Z-be3e788d374ebea745675f03b4d02bff8d35b777/README.md)
    (20261204T101531Z, section 1) finds that no unmodified suite + unmodified
@@ -276,6 +276,23 @@ measured divisor and at ±2% of that period. Physical serial decoding,
 contact latency and retraining over PVT still require the MCU. [Stimulus and per-run measurements](../../verification/records/serv-component/20261204T042239Z-23af53e155146c321beddec1f67a8f03984123a7/README.md)
 
 ## Alternatives considered
+
+- **A pinned suite patch for the deferred CSR/trap tests.** In the sibling
+  sky130-riscv-soc, the operator approved a pinned ACT4 guard for two
+  readback cases that require the unimplemented `time` and `timeh` CSRs.
+  The record specifies when to retire the guard. On this MCU, the stock
+  register initializer writes `mip` after the trap prologue sets up
+  `mscratch`. SERV aliases those addresses, so the write corrupts the
+  save-area pointer used by the applicable trap tests. The diagnostic
+  omits the write and adjusts `mtvec` alignment. It still leaves
+  `misalign-jal-01` with a signature mismatch because SERV lacks an
+  illegal-instruction exception. The 16/16 criterion requires stock
+  signatures. A local patch can help diagnose the failure. Using a
+  patched suite for ratification would
+  require an operator-approved superseding decision that pins the change,
+  accounts for its effect on coverage, and defines when to retire it.
+  [Sibling decision 0008, read 2026-12-07](https://github.com/2AMLogic/sky130-riscv-soc/blob/c12bb34ebde6aab5b4609e351eaf4002858a7baa/spec/decision-records/0008-archtest-mtime-csr-guard.md) ·
+  [SERV privilege results](../../verification/records/serv-privilege/20261204T101531Z-be3e788d374ebea745675f03b4d02bff8d35b777/README.md#1-environment-finding-for-servs-implemented-csr-subset)
 
 - **Chasing the suite's default branch** (`act4`, the ACT framework).
   Rejected: it is a different, migrating framework; SERV's own CI runs the
