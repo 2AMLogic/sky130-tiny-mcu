@@ -1,6 +1,9 @@
 # spec
 
-Proposed specification and decision records for the sky130-tiny-mcu block.
+The ratified targets for sky130-tiny-mcu are row 1 (Core) and the tested
+RV32I instruction subset with Zifencei in row 2 (`WITH_CSR=0`). The CSR/trap
+subset of row 2 and rows 3–13 are deferred, and decision records 0002–0007
+remain `proposed`. [Ratification scope](target-spec.md#ratification-scope)
 
 - **[target-spec.md](target-spec.md)** — the parameter table (target /
   fallback / stretch / verification per row), pin mux, memory map, and the
@@ -17,14 +20,6 @@ Proposed specification and decision records for the sky130-tiny-mcu block.
   | [0006](decisions/0006-size-claim.md) | Size claim (what is measured, comparison set, command path) |
   | [0007](decisions/0007-compliance.md) | Compliance (riscv-arch-test 3.10.0 pinned, riscof + SAIL) |
 
-After Judge approval and fresh independent engineering and market reviews
-of the revised head, the operator decides ratification. Under the
-operator ruling of 2026-12-05 only row 1 (Core) and the ISA base of row 2
-are in scope for ratification now (see
-[Ratification scope](target-spec.md#ratification-scope)); rows 3–13 and
-records 0002–0007 are deferred and stay `proposed`. On approval, update
-the status lines in [target-spec.md](target-spec.md) and record 0001 to
-`RATIFIED` in the same PR before merge, and scope the opening description
-in this index and the root README’s `Target specification (proposed)`
-heading to the ratified rows. Later changes to a ratified row require a
-superseding decision record.
+The operator ratified this scope after independent engineering and market
+review. Later changes to a ratified row require a superseding decision
+record. [2026-12-06 operator ruling](https://github.com/2AMLogic/sky130-tiny-mcu/pull/6#issuecomment-7451843665)
