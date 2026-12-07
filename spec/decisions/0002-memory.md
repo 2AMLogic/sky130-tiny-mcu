@@ -127,8 +127,10 @@ carried as a dead row.
 ## Decision
 
 1. **One 256 × 8 single-port latch array.** Configure upstream `servile`
-   with `width=1`, `rf_width=8` and `reset_pc=0`. Select `with_csr=1`
-   for the target and `with_csr=0` for the ISA fallback.
+   with `width=1`, `rf_width=8` and `reset_pc=0`. Select `with_csr=0`
+   for the ratified ISA configuration (row 2, fallback `none`). Select
+   `with_csr=1` only to evaluate the proposed, deferred CSR/trap
+   configuration; it is not ratified.
    It exposes the RF port of `serv_rf_ram_if` and the arbitrated instruction/data
    bus. Connect both to `servile_rf_mem_if` with `depth=256` and set
    `rf_regs` to the Servile register count (36 with CSRs, 32 without).
