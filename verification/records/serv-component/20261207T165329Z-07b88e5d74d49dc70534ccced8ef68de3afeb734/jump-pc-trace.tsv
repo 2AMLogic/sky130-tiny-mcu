@@ -1,0 +1,4 @@
+case	jump_instruction_pc	shared_bus_address_sequence_after_jump
+jal_off2	0x28	72 76 7a 7e 82 0 86
+jalr_off2	0x30	7a 7e 82 86 8a 0 8e
+beq_off2	0x28	72 76 7a 7e 82 0 86
