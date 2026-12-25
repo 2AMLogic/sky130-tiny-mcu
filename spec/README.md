@@ -1,9 +1,10 @@
 # spec
 
 The ratified targets for sky130-tiny-mcu are row 1 (Core) and the tested
-RV32I instruction subset with Zifencei in row 2 (`WITH_CSR=0`). The pinned RTL
-disables ECALL, EBREAK and misaligned-access traps in this build; misaligned
-accesses and jump targets corrupt data or hang rather than trap. The CSR/trap subset of row 2 and
+RV32I instruction subset with Zifencei in row 2 (`WITH_CSR=0`). Unlike the
+RISC-V standard, this build takes no trap on ECALL or EBREAK, and it truncates
+misaligned accesses. Misaligned accesses and jump targets corrupt data or derail
+execution rather than trap. The CSR/trap subset of row 2 and
 rows 3–13 are deferred, and decision records 0002–0007 remain `proposed`.
 [Ratification scope and evidence](target-spec.md#ratification-scope)
 

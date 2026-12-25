@@ -105,3 +105,13 @@ re-runs are reported in PR #6 comment 7493024265 and are not archived here.
   for JAL, JALR and taken BEQ (emitted `6174`, `Test complete`). Execution
   after a misaligned jump is undefined and depends on the words fetched; it is
   not shown to hang unconditionally.
+
+## Addendum (Doctor, PR #6): reproducing revision and later cases
+
+The archived `trap-probe.tsv` is reproduced by `trap-probe.S` and
+`run-trap-probe.sh` at `54eca05353262e2bf662a286dad3e5567369e387`, re-run on
+2026-12-25 with a byte-identical result. `probe_revision` in
+`provenance.json` (`07b88e5d`) names the commit that introduced the probe; its
+runner was superseded at `54eca05`. The signed-`LH` input and the jump controls
+described above are now archived in record
+[`20261225T143650Z-76d318cf5f1d3a18659b5e585a18e6e856475c7a`](../20261225T143650Z-76d318cf5f1d3a18659b5e585a18e6e856475c7a/README.md).
