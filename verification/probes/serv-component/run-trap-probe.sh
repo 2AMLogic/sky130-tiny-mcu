@@ -5,14 +5,14 @@
 #
 # Every step is checked. The simulator exits 0 both when the program halts
 # and when it hits +timeout, so the outcome is read from its log: a halting
-# case must log "Test complete" and no timeout; the three jump cases are
-# expected to reach the simulation timeout without "Test complete". Any other
+# case must log "Test complete" and no timeout; the three jump cases without
+# the _ctl suffix are expected to reach the simulation timeout without "Test complete". Any other
 # outcome, a failed build, a failed simulator run or a failed signature
 # conversion stops the script with a non-zero status.
 set -eu -o pipefail
 mkdir -p tp
 printf 'case\tsignature_hex\ttest_complete\n'
-for c in ecall ebreak lw_off1 lw_off2 lh_off1 lh_off3 sw_off1 sh_off1 sh_off3 jal_off2 jalr_off2 beq_off2; do
+for c in ecall ebreak lw_off1 lw_off2 lh_off1 lh_off1_neg lh_off3 sw_off1 sh_off1 sh_off3 jal_off2 jalr_off2 beq_off2 jal_off2_ctl jalr_off2_ctl beq_off2_ctl; do
   case "$c" in
     jal_off2|jalr_off2|beq_off2) expect=timeout ;;
     *) expect=halt ;;
