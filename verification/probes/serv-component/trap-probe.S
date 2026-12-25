@@ -106,7 +106,8 @@ target2:
         li      t0, 't'
         sb      t0, 0(s0)
         j       halt
-# Used only by the *_ctl cases.
+# Assembled only for the *_ctl cases, so the other images are unchanged.
+#if defined(CASE_jal_off2_ctl) || defined(CASE_jalr_off2_ctl) || defined(CASE_beq_off2_ctl)
         .balign 4
 ctl_base:
         jr      a1
@@ -114,3 +115,4 @@ ctl_cont:
         li      t0, 't'
         sb      t0, 0(s0)
         j       halt
+#endif
