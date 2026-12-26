@@ -5,18 +5,20 @@ toolchain that will check it is already pinned and exercised:
 
 ## Toolchain pin (`toolchain.json`)
 
-[`toolchain.json`](toolchain.json) states the klt pin (`klayout-tools==0.9.2`,
-its `v0.9.2` commit restated in `klt_last_verified_commit`), the `klayout`
-package floor (`klayout_package_min`) and its exact pin
-(`klayout_package_pin` — the engine that klt release was tested against; klt
-declares only the floor, so the exact version is pinned here and in
-`scripts/setup-env.sh`), and every `klt` verb this repo's runners invoke in
-`klt_required_commands` (`synthesize`, `place-and-route`, `sta`, `drc`, `lvs`,
-`erc`). `scripts/setup-env.sh --check-flow` verifies all of it — the resolved
-klt's version, the klayout engine it loads, and each required command in its
-`--help` — before any flow runner starts, and fails, never skips, on a
-mismatch. Its `_comment` is append-only: each later pin bump adds a
-paragraph, never edits one.
+[`toolchain.json`](toolchain.json) states the `klayout` package's exact pin
+(`klayout_package_pin` — the engine the pinned klt release was tested
+against; klt declares only a floor, so the exact version is pinned in
+`scripts/setup-env.sh` and restated here), every `klt` verb this repo's
+runners invoke in `klt_required_commands` (`synthesize`, `place-and-route`,
+`sta`, `drc`, `lvs`, `erc`), and the commit of that klt release
+(`klt_last_verified_commit`). The klt release itself (`klayout-tools==0.9.2`)
+and the `klayout` package floor are pinned only in `scripts/setup-env.sh`
+(`PIN_KLT`, `PIN_KLAYOUT_MIN`), the single source of truth for both.
+`scripts/setup-env.sh --check-flow` verifies the pin and the commands — the
+resolved klt's version, the klayout engine it loads, `klayout_package_pin`,
+and each required command in its `--help` — before any flow runner starts,
+and fails, never skips, on a mismatch. The `_comment` in `toolchain.json` is
+append-only: each later pin bump adds a paragraph, never edits one.
 
 ## Layout checks today
 
