@@ -87,11 +87,23 @@
     "\"klayout==0.30.12\"`). Both paths were measured to resolve the pin",
     "exactly. Bump PIN_KLAYOUT and klayout_package_pin only together with",
     "PIN_KLT, to the new release's klayout_version_expected, and append",
-    "the bump here."
+    "the bump here.",
+    "",
+    "KEYS REMOVED (issue #85, 2026-12-26): the klt_install and",
+    "klayout_package_min data keys are removed from this file. Neither was",
+    "read by anything in this repo -- scripts/setup-env.sh reads only",
+    "klayout_package_pin and klt_required_commands from it -- so both could",
+    "drift from that script's pins while --check-flow still passed. The",
+    "paragraphs and field reference above that name them are left as",
+    "written, per the append-only rule above. scripts/setup-env.sh is the",
+    "single source of truth for both: PIN_KLT (the PyPI release,",
+    "`klayout-tools==0.9.2`) and PIN_KLAYOUT_MIN (the pip `klayout` package",
+    "floor, `klayout>=0.30`). Take an install command or the floor from",
+    "there, not from this file. The data keys that remain are",
+    "klt_required_commands, klt_last_verified_commit and",
+    "klayout_package_pin."
   ],
-  "klt_install": "klayout-tools==0.9.2",
   "klt_required_commands": ["synthesize", "place-and-route", "sta", "drc", "lvs", "erc"],
   "klt_last_verified_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
-  "klayout_package_min": "0.30",
   "klayout_package_pin": "0.30.12"
 }
