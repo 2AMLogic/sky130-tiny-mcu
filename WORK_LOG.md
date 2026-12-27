@@ -9,6 +9,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #86**: chore: remove unread klt_install and klayout_package_min from layout/toolchain.json
+- **Issue #85** (closed): Remove two unread duplicate pin keys from layout/toolchain.json
+
 ### 2026-12-21
 
 - **PR #79**: docs: write the roadmap
