@@ -1,0 +1,13 @@
+{
+  "commit": "07b88e5d74d49dc70534ccced8ef68de3afeb734",
+  "probe_revision": "07b88e5d74d49dc70534ccced8ef68de3afeb734",
+  "pdk_revision": "n/a, no PDK used",
+  "tool_versions": {
+    "verilator": "Verilator 5.050 2026-07-01 rev vUNKNOWN-built20261122",
+    "riscv64-unknown-elf-gcc": "riscv64-unknown-elf-gcc (g6afcc4f6d) 16.1.0"
+  },
+  "command": "bash run-trap-probe.sh > trap-probe.tsv; FORCED=1 python3 -I run_csr_off.py (after the fetch, SAIL extraction, Servant adaptation and v-isa-0 build of replay.sh)",
+  "serv": "f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8",
+  "riscv-arch-test": "9bceaf5c02fa1131625bc6228b834e9e884c5801",
+  "sail-riscv.tar.gz_sha256": "ae5f008434b28660ce28dc4ec44b3711d597004e72dcdd6c0bff2ff15739d703"
+}

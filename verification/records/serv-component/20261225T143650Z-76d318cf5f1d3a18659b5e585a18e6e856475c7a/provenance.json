@@ -1,0 +1,11 @@
+{
+  "commit": "76d318cf5f1d3a18659b5e585a18e6e856475c7a",
+  "probe_revision": "76d318cf5f1d3a18659b5e585a18e6e856475c7a",
+  "pdk_revision": "n/a, no PDK used",
+  "tool_versions": {
+    "verilator": "Verilator 5.050 2026-07-01 rev vUNKNOWN-built20261122",
+    "riscv64-unknown-elf-gcc": "riscv64-unknown-elf-gcc (g6afcc4f6d) 16.1.0"
+  },
+  "command": "bash run-trap-probe.sh > trap-probe.tsv (after the SERV fetch, Servant adaptation and v-isa-0 build of replay.sh)",
+  "serv": "f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8"
+}

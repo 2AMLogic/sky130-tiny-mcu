@@ -1,0 +1,13 @@
+{
+  "commit": "6f4e04f09a4340fc7215b3401af4ee809a59a689",
+  "pdk_revision": "n/a, no PDK used",
+  "tool_versions": {
+    "verilator": "Verilator 5.050 2026-07-01 rev vUNKNOWN-built20261129",
+    "riscv64-unknown-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726",
+    "riscv64-unknown-elf-ld": "GNU ld (GNU Binutils) 2.47.20260726"
+  },
+  "command": "JOBS=4 bash replay.sh \"$project\" \"$project/verification/records/serv-component/20261204T042239Z-23af53e155146c321beddec1f67a8f03984123a7\"",
+  "serv": "f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8",
+  "uart-train.bin_sha256": "e5b7f292f38761880264c183efb455b1d46f11d8cf45069ff5993e23dc2b746a",
+  "uart-fixed.bin_sha256": "3e095730b8d3eaa0f81f19174189a7096021df95fe4310218cc317f070bfcc08"
+}
