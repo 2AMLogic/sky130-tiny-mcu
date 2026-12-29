@@ -16,10 +16,9 @@ Area (measured, post-layout): not yet measured
 Design stage: spec
 ```
 
-<!-- The two fields above are correct as they stand for a repo where nothing is
-     built yet, so there is nothing to fill in here — only to keep current. They
-     are a fixed-location summary a chip-level integrator reads without parsing
-     the prose below, so the keys, their spelling, and their order do not change.
+<!-- The two fields above are a fixed-location summary a chip-level integrator
+     reads without parsing the prose below, so the keys, their spelling, and
+     their order do not change.
 
      Area (measured, post-layout): the as-built area of a DRC-clean,
      LVS-matched layout, as a number with units (e.g. 1.059 mm²), taken from
@@ -36,7 +35,7 @@ The project is in the specification phase. Pinned SERV has component-level
 synthesis and simulation results. Full-MCU routed area and padless footprint
 await a DRC-clean, LVS-matched layout.
 
-Not being built here: on-chip flash (the open sky130 PDK has none; the program is copied from an external SPI flash at boot, decision record [0003](spec/decisions/0003-program-storage.md)), an ADC, and any second peripheral of a kind already present. "Smallest" is not claimed until an area is measured from a clean layout. No RTL, layout or silicon exists yet.
+Not being built here: on-chip flash (the open sky130 PDK has none; the program is copied from an external SPI flash at boot, decision record [0003](spec/decisions/0003-program-storage.md)), an ADC, and any second peripheral of a kind already present. "Smallest" is not claimed until an area is measured from a clean layout. The [core wrapper](rtl/README.md) is available. Full-MCU layout and silicon are pending.
 
 ## Built agent-native
 
