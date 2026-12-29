@@ -1,0 +1,72 @@
+make[1]: Entering directory './verification'
+rm -f ./verification/sim_build/boot/results.xml
+"make" -f ./verification/cocotb.mk ./verification/sim_build/boot/results.xml
+make[2]: Entering directory './verification'
+mkdir -p ./verification/sim_build/boot
+~/.local/bin/iverilog -o ./verification/sim_build/boot/sim.vvp -s tb_boot -g2012 -f ./verification/sim_build/boot/cmds.f  ./verification/../rtl/boot/reset_sync.v ./verification/../rtl/boot/boot_loader.v ./verification/../rtl/boot/boot_pin_mux.v ./verification/../rtl/boot/boot_top.v ./verification/tests/boot/tb_boot.v
+./.venv/lib/python3.12/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:66: Using MODULE is deprecated, please use COCOTB_TEST_MODULES instead.
+rm -f ./verification/sim_build/boot/results.xml
+COCOTB_TEST_MODULES=test_boot COCOTB_TESTCASE= COCOTB_TEST_FILTER= COCOTB_TOPLEVEL=tb_boot TOPLEVEL_LANG=verilog \
+         ~/.local/bin/vvp -M ./.venv/lib/python3.12/site-packages/cocotb/libs -m libcocotbvpi_icarus   ./verification/sim_build/boot/sim.vvp   
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.12.4 interpreter at ./.venv/bin/python3
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with 1798508168
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.12/site-packages/cocotb
+     0.00ns INFO     cocotb.regression                  pytest not found, install it to enable better AssertionError messages
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_boot.test_spi_ready_from_unknown_state (1/12)
+                                                            Power-on X state, external reset, ready flash, one boot.
+138000.00ns INFO     cocotb.regression                  test_boot.test_spi_ready_from_unknown_state passed
+138000.00ns INFO     cocotb.regression                  running test_boot.test_spi_randomized_state_and_fast_clock (2/12)
+                                                            Random flop contents before reset; 20 ns ROSC for CS#/CIPO timing.
+276000.00ns INFO     cocotb.tb_boot                     min CS# high at flash: 125.0 ns
+320420.00ns INFO     cocotb.tb_boot                     min CS# high at flash: 40.0 ns
+320620.00ns INFO     cocotb.regression                  test_boot.test_spi_randomized_state_and_fast_clock passed
+320620.00ns INFO     cocotb.regression                  running test_boot.test_spi_blank_image (3/12)
+458745.00ns INFO     cocotb.regression                  test_boot.test_spi_blank_image passed
+458745.00ns INFO     cocotb.regression                  running test_boot.test_spi_busy_flash_across_mcu_reset (4/12)
+                                                            Flash stays powered and busy while the MCU is reset.
+982745.00ns INFO     cocotb.regression                  test_boot.test_spi_busy_flash_across_mcu_reset passed
+982745.00ns INFO     cocotb.regression                  running test_boot.test_spi_interrupted_by_reset (5/12)
+1193870.00ns INFO     cocotb.regression                  test_boot.test_spi_interrupted_by_reset passed
+1193870.00ns INFO     cocotb.regression                  running test_boot.test_handoff_against_worst_case_gpio (6/12)
+                                                             GPIO inputs all-ones through boot (ignored until handoff), then reset
+1328932.50ns INFO     cocotb.tb_boot                     period 62.5 ns: pin-6 guard margin 111.0 ns
+1507125.00ns INFO     cocotb.tb_boot                     period 20.0 ns: pin-6 guard margin 26.0 ns
+1550465.00ns INFO     cocotb.regression                  test_boot.test_handoff_against_worst_case_gpio passed
+1550465.00ns INFO     cocotb.regression                  running test_boot.test_uart_boot_bit_periods (7/12)
+                                                             Valid training and 112 bytes at several (asynchronous) bit periods.
+24721402.51ns INFO     cocotb.regression                  test_boot.test_uart_boot_bit_periods passed
+24721402.51ns INFO     cocotb.regression                  running test_boot.test_uart_slowest_training (8/12)
+                                                              A nominal 16 MHz / 10,000 baud bit (1600 cycles) is measured.
+27837996.26ns INFO     cocotb.regression                  test_boot.test_uart_slowest_training passed
+27837996.26ns INFO     cocotb.regression                  running test_boot.test_uart_idle_qualification (9/12)
+                                                              15 high samples do not arm; 16 do. 12-cycle bits keep every run inside
+27908333.76ns INFO     cocotb.regression                  test_boot.test_uart_idle_qualification passed
+27908333.76ns INFO     cocotb.regression                  running test_boot.test_uart_bad_training_then_good (10/12)
+31667708.76ns INFO     cocotb.regression                  test_boot.test_uart_bad_training_then_good passed
+31667708.76ns INFO     cocotb.regression                  running test_boot.test_uart_framing_error_restarts_at_zero (11/12)
+35574333.76ns INFO     cocotb.regression                  test_boot.test_uart_framing_error_restarts_at_zero passed
+35574333.76ns INFO     cocotb.regression                  running test_boot.test_uart_interrupted_by_reset (12/12)
+37669271.26ns INFO     cocotb.regression                  test_boot.test_uart_interrupted_by_reset passed
+37669271.26ns INFO     cocotb.regression                  ************************************************************************************************************
+                                                          ** TEST                                                STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                          ************************************************************************************************************
+                                                          ** test_boot.test_spi_ready_from_unknown_state          PASS      138000.00           1.27     108717.20  **
+                                                          ** test_boot.test_spi_randomized_state_and_fast_clock   PASS      182620.00           2.15      84857.54  **
+                                                          ** test_boot.test_spi_blank_image                       PASS      138125.00           0.96     143869.20  **
+                                                          ** test_boot.test_spi_busy_flash_across_mcu_reset       PASS      524000.00           3.38     155243.54  **
+                                                          ** test_boot.test_spi_interrupted_by_reset              PASS      211125.00           1.38     153187.29  **
+                                                          ** test_boot.test_handoff_against_worst_case_gpio       PASS      356595.00           3.89      91638.05  **
+                                                          ** test_boot.test_uart_boot_bit_periods                 PASS    23170937.50          53.25     435139.40  **
+                                                          ** test_boot.test_uart_slowest_training                 PASS     3116593.75           7.51     414868.28  **
+                                                          ** test_boot.test_uart_idle_qualification               PASS       70337.50           0.23     306078.85  **
+                                                          ** test_boot.test_uart_bad_training_then_good           PASS     3759375.00          10.23     367377.22  **
+                                                          ** test_boot.test_uart_framing_error_restarts_at_zero   PASS     3906625.00          11.43     341880.36  **
+                                                          ** test_boot.test_uart_interrupted_by_reset             PASS     2094937.50           7.00     299280.91  **
+                                                          ************************************************************************************************************
+                                                          ** TESTS=12 PASS=12 FAIL=0 SKIP=0                               37669271.26         102.70     366796.89  **
+                                                          ************************************************************************************************************
+make[2]: Leaving directory './verification'
+make[1]: Leaving directory './verification'
