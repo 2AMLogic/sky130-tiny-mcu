@@ -34,16 +34,18 @@ come back with the unit report.
 read -r -a klt_cmd <<< "$(scripts/setup-env.sh --klt-bin)"  # Bash
 "${klt_cmd[@]}" sim --batch-set "$work"/*/request.json --wait-for-capacity 600 \
   -o "$work/output" --format json > "$work/grid.json"
-python3 verification/ring/measure.py "$work" "$work/grid.json"
+python3 verification/ring/measure.py "$work"
 ```
 
-For just the loaded nominal debug case, use the same prepared deck in its
-own scratch run. The result grader expects only that case in this mode.
+For a debug run at the loaded nominal operating point, use the odd ring and
+its matched even control in a fresh scratch directory prepared as above.
 
 ```sh
 klt sim "$work/tt_025C_1v80-inv_1-739-wire/request.json" --backend local \
   -o "$work/output" --format json > "$work/nominal.json"
-python3 verification/ring/measure.py "$work" "$work/nominal.json" --nominal-only
+klt sim "$work/tt_025C_1v80-inv_1-740-wire/request.json" --backend local \
+  -o "$work/output" --format json > "$work/control.json"
+python3 verification/ring/measure.py "$work" --debug-pair
 ```
 
 This example synthesizes and checks a 511-stage instance.

@@ -86,6 +86,13 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
+def read_report(path):
+    try:
+        return read_json(path)
+    except (OSError, ValueError) as exc:
+        return {"error": str(exc)}
+
+
 def measure(work, name, case, report, writer):
     unit, = report["units"]
     expected = hashlib.sha256((work / name / "ring.spice").read_bytes()).hexdigest()
@@ -111,29 +118,30 @@ def measure(work, name, case, report, writer):
     return result
 
 
-def summarize(work, report_path, nominal_only):
-    data = read_json(report_path)
+def summarize(work, debug_pair):
     nominal = case_id(NOMINAL, WIRE_FF, STAGES, INV)
-    planned = [nominal] if nominal_only else [case_id(*case) for case in cases()]
+    control = case_id(NOMINAL, WIRE_FF, STAGES + 1, INV)
+    planned = [nominal, control] if debug_pair else [case_id(*case) for case in cases()]
     manifest = read_json(work / "cases.json")
-    if nominal_only:
-        reports = {nominal: data}
+    if debug_pair:
+        reports = {nominal: read_report(work / "nominal.json"),
+                   control: read_report(work / "control.json")}
     else:
-        reports = {}
+        data = read_report(work / "grid.json")
+        reports = dict.fromkeys(planned, {"error": data.get("error")})
+        received = set()
         for entry in data.get("requests", []):
             name = Path(entry["request"]).parent.name
-            if name in reports:
+            if name in received:
                 raise ValueError(f"duplicate case {name}")
-            try:
-                reports[name] = read_json(Path(entry["report"])) if entry["report"] else entry
-            except (OSError, ValueError) as exc:
-                reports[name] = {"error": str(exc)}
+            received.add(name)
+            reports[name] = read_report(Path(entry["report"])) if entry["report"] else entry
     results = {}
     with (work / "edges.csv").open("w", newline="") as csvfile:
         writer = csv.writer(csvfile, lineterminator="\n")
         writer.writerow(["case", "time_ns", "edge", "preceding_extremum_V"])
         for name in planned:
-            report = reports.get(name, {"error": data.get("error")})
+            report = reports[name]
             case = manifest[name]
             if "units" in report:
                 try:
@@ -142,7 +150,8 @@ def summarize(work, report_path, nominal_only):
                     value = dict(status="invalid_evidence", reason=str(exc))
             else:
                 value = dict(status="not_run", reason=report.get("error") or "no unit report")
-            results[name] = {**case, **value}
+            total_area = round(case["ring_area_um2"] + case["tap_area_um2"], 4)
+            results[name] = {**case, "total_cell_area_um2": total_area, **value}
     (work / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     for name, result in results.items():
         print(name, result["status"])
@@ -153,7 +162,7 @@ def summarize(work, report_path, nominal_only):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
-    parser.add_argument("report", type=Path)
-    parser.add_argument("--nominal-only", action="store_true", help="grade the single loaded TT debug run")
+    parser.add_argument("--debug-pair", action="store_true",
+                        help="grade nominal.json and the matched control.json; default: grid.json")
     args = parser.parse_args()
-    raise SystemExit(0 if summarize(args.work, args.report, args.nominal_only) else 1)
+    raise SystemExit(0 if summarize(args.work, args.debug_pair) else 1)
