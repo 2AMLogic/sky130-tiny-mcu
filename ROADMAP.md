@@ -12,7 +12,7 @@ and the comparison it rests on exist ([`CLAUDE.md`](CLAUDE.md)). The repo is
 also a canary for the open flow: friction with klayout-tools is filed against
 the tool, generically.
 
-Status as of 2026-12-21, `main` @ `ce7c8d8`. This file orders the work. It is
+Status as of 2026-12-29. This file orders the work. It is
 not evidence: the evidence of record is the append-only tree under
 [`verification/records/`](verification/records/README.md), the ratified spec
 is whatever has merged under [`spec/`](spec/README.md), and the fixed-location
@@ -21,16 +21,17 @@ is a generated snapshot of the tracker, not direction.
 
 ## Where it stands
 
-The README's status fields read `Design stage: spec` and
-`Area (measured, post-layout): not yet measured`. On `main`:
+The README records `Design stage: spec` and
+`Area (measured, post-layout): not yet measured`.
 
-- **No ratified spec.** `spec/` holds only its placeholder README, and the
-  README target table is still labelled DRAFT. Ratification is a merged PR
-  after independent engineering and market reviews
-  ([`CLAUDE.md`](CLAUDE.md)); that PR (#6, for #1) is open and has not merged.
-- **No design.** [`rtl/`](rtl/README.md) is empty, there is no design layout
-  under [`layout/`](layout/README.md), and
-  [`measurements/`](measurements/README.md) is empty until tape-out.
+- **Ratified scope.** PR #6 ratified row 1 (SERV) and the tested RV32I/Zifencei
+  subset of row 2 with CSRs disabled. The CSR/trap configuration and rows 3–13
+  await the evidence named in the [target spec](spec/target-spec.md).
+- **Core integration (#88).** The [RTL wrapper](rtl/README.md) fixes the
+  ratified parameters. CI runs a program on it. Local runs compare its 39
+  base signatures with SAIL and map the core to sky130 HD cells. The
+  [core records](verification/records/core/) cover simulation and synthesis.
+  The integrated MCU, routed layout and post-layout area remain open.
 - **Verification harness: done** (#2). `make -C verification smoke` runs a
   cocotb + Icarus test on a counter DUT and writes a record; CI runs it on
   every PR with a fail-not-skip guard
@@ -48,74 +49,34 @@ The README's status fields read `Design stage: spec` and
   Icarus 13.0, sky130A at a pinned open_pdks revision), restated in
   [`layout/toolchain.json`](layout/toolchain.json) and verified by
   `--check-flow` (#26, #40, #43, #45, #47).
-- **One core-candidate investigation is recorded** (#59):
-  [`verification/records/serv-privilege/`](verification/records/serv-privilege/)
-  runs the pinned `riscv-arch-test` 3.10.0 against a pinned SERV. In the
-  stock environment the 39 `I` + `Zifencei` programs match SAIL with CSRs off
-  and on, and none of the 16 `privilege` programs do; the record explains the
-  cause and changes no compliance target. The core choice itself is not
-  ratified on `main`.
+- **CSR/trap investigation (#59).** With CSRs enabled, one of the 16
+  stock privilege programs matched SAIL. The remaining 15 timed out.
+  [Privilege record](verification/records/serv-privilege/20261204T101531Z-be3e788d374ebea745675f03b4d02bff8d35b777/)
 
-## Now
+## Next blocks
 
-- **#1 — Draft and ratify the target spec** (`loom:important`). The one
-  milestone in flight, and the gate for everything below: #1 puts the spec
-  "before any design work lands". PR #6 carries the draft (a 13-row target
-  table and seven decision records) and is held; see
-  [Blocked and waiting](#blocked-and-waiting). Nothing else is dispatchable
-  today.
+The deferred spec rows name the measurements each block needs for ratification.
+These work items can proceed independently of the core wrapper.
 
-## Next
+- [#89](https://github.com/2AMLogic/sky130-tiny-mcu/issues/89) — build the
+  256-byte latch memory shared by firmware and the register file.
+- [#90](https://github.com/2AMLogic/sky130-tiny-mcu/issues/90) — build and test
+  the timer, UART and GPIO registers.
+- [#91](https://github.com/2AMLogic/sky130-tiny-mcu/issues/91) — implement reset
+  sequencing and the SPI and UART boot loaders.
+- [#92](https://github.com/2AMLogic/sky130-tiny-mcu/issues/92) — design the
+  ring oscillator and simulate startup and frequency.
 
-- **#70 — reconcile the README and the spec index with the ratified status**
-  (`loom:important`). The deferred remainder of #1: wording only, no target
-  value changes. Parked on PR #6 merging, then re-curated against the merged
-  text.
-- **Ratify the rows PR #6 leaves deferred.** PR #6's description proposes
-  ratifying row 1 (core) and the tested base of row 2 (instruction set), and
-  defers rows 3–13 and the CSR/trap subset "pending the measurements named in
-  their rows" (#70). No issue tracks those rows yet; they are filed once the
-  spec they belong to is on `main`.
+## Integration and layout
 
-## Later
-
-In the order of the README's stage ladder
-(`spec | schematic-sim | layout-DRC-LVS-clean | extracted-verified | silicon`).
-None of these has an issue yet, and none starts before the spec it grades
-against is ratified.
-
-- **Design RTL.** Take the processor core from an existing open bit-serial
-  RISC-V implementation by pinned reference, recorded in a decision record,
-  rather than writing one ([`CLAUDE.md`](CLAUDE.md)); add the RAM, GPIO, one
-  timer and one UART the spec ratifies, each paid for in area.
-- **Compliance.** Pass the RISC-V architectural tests for the implemented
-  base (README target table, Compliance row), using the cocotb harness and
-  test-program build pattern from
-  [sky130-riscv-soc](https://github.com/2AMLogic/sky130-riscv-soc).
-- **Run the flow on the design.** Fill the markers in
-  [`flow/request-par.json`](flow/request-par.json) and take design RTL through
-  the same gated flow the smoke DUT proves, to a DRC-clean, LVS-matched
-  layout.
-- **Measure the area** from that layout, commit the measurement, and only
-  then update `Area (measured, post-layout)` and the design-stage token.
-- **T1 (sim-validated) evidence tier** (#3), graded by `klt signoff` against
-  the klayout-tools
-  [design-evidence-tiers](https://github.com/2AMLogic/klayout-tools/blob/main/docs/design-evidence-tiers.md)
-  checklist.
-
-## Blocked and waiting
-
-- **PR #6 (spec, for #1) — waiting on the operator.** It is parked after five
-  consecutive reviewed heads each drew a blocking verdict. The operator's
-  ruling of 2026-12-19 on PR #6 keeps it parked for an attended spec review.
-  Two things are open on it: the engineering review's request that two
-  row-2 clauses be reproducible from committed probes, and the market
-  review's escalation over the base build taking no trap on ECALL, EBREAK or
-  misaligned accesses, which asks for an operator ruling on scope.
-- **#70 — blocked by PR #6** (above).
-- **#3 (T1 tracker) — blocked by #1**, and it stays `loom:blocked` until the
-  tier award itself is requested on it.
-- **#38** is an auto-maintained hold digest, not a work item.
+- Integrate the blocks, run the architectural tests for the implemented base
+  and verify both boot paths, memory protection and peripheral handoff.
+- Take the MCU through the [gated implementation flow](flow/README.md). Record
+  DRC, LVS and the full-MCU area on the same layout before updating the
+  README’s measured-area field.
+- The T1 (sim-validated) [tracker #3](https://github.com/2AMLogic/sky130-tiny-mcu/issues/3)
+  stays blocked until the tier award is requested. `klt signoff` grades the
+  [design evidence checklist](https://github.com/2AMLogic/klayout-tools/blob/main/docs/design-evidence-tiers.md).
 
 ## Not planned
 
@@ -133,20 +94,8 @@ Only what the repository already rules out:
 - A structured record field for the banner-normalised netlist hash (#34,
   closed not planned).
 
-## Open direction questions
+## Open direction question
 
-1. PR #6 is parked for an attended spec review with no date on it. May any
-   design or verification work proceed on `main` before it merges (for
-   example fetching the core by pinned reference, or the compliance run
-   harness), or does everything wait on the ratified spec as #1 says?
-2. The market review on PR #6 escalated the base build's behaviour (no trap
-   on ECALL, EBREAK or misaligned accesses). Is that trap-free base an
-   acceptable ratified instruction-set row, or must the CSR/trap subset meet
-   the stock 16/16 criterion first?
-3. The DRAFT table on `main` (RV32E, 6 GPIO, a 0.05 mm² stretch) and PR #6's
-   proposal differ. Until PR #6 merges, which of the two should new proposals
-   be aligned to?
-4. The stage ladder ends at `silicon` and `measurements/` is "empty until
-   tape-out", but no issue or document commits this block to a tape-out. Is
-   silicon in scope, or does the project end at the measured post-layout
-   area?
+The stage ladder ends at `silicon`, and [measurements/](measurements/README.md)
+is reserved for tape-out. Does the project end at measured post-layout area,
+or will it also commit to silicon?
