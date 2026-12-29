@@ -131,7 +131,8 @@ def prepare(work):
         manifest[name] = dict(view=view, section=process, temp_C=temp, vdd_V=vdd,
                               gate=gate, stages=stages, wire_fF=wire, output_fF=OUT_FF,
                               ring_area_um2=round(areas[gate] * stages, 4), tap_area_um2=areas[BUF])
-    write_request(work / "request.json", decks, batch={"job_timeout_s": JOB_TIMEOUT_S})
+    write_request(work / "request.json", decks, options={"max_workers": len(decks)},
+                  batch={"job_timeout_s": JOB_TIMEOUT_S})
     (work / "cases.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return revision
 
