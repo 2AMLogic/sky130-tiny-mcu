@@ -7,8 +7,10 @@ party can run.
 
 | Path | Holds |
 | --- | --- |
-| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `flow-smoke` for the implementation flow — the two targets until design RTL exists |
+| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `boot` for the boot block, `flow-smoke` for the implementation flow |
 | `tests/smoke/` | the harness smoke test (`make smoke`): a trivial counter DUT and its cocotb module, self-contained, **not** design RTL |
+| `tests/boot/` | the reset and boot-loader bench (`make boot`) for `../rtl/boot/`: behavioral clock, SPI flash and UART host, RAM write-port monitor |
+| `tools/record_boot.py`, `tools/mutate_boot.py`, `tools/check_results.py` | record the boot bench with the boot synthesis; show the bench fails on broken RTL; turn a cocotb results file into an exit status |
 | `tools/lint_records.py` | linter for `records/` (stdlib only) |
 | `tools/run_flow_smoke.py` | the implementation-flow runner (`make flow-smoke`): drives the six `klt` verbs request-by-request, gates on their JSON envelopes, writes the append-only `records/flow-smoke/` record |
 | `tools/tests/` | good and bad record fixtures for the linter, the linter's fixture test, and the flow-smoke gate tests (`test_run_flow_smoke.py`, no PDK or EDA tools needed) |
@@ -131,6 +133,7 @@ queue entries and pushes to `main`:
 | `scripts/setup-env.sh --check` | the whole environment verified against both pins before anything runs; fails, never skips, on a mismatch |
 | without cocotb, `make smoke` must fail | the fail-not-skip guard, exercised against the runner's bare `python3` |
 | `make -C verification smoke` | the smoke test, on a clean checkout, writing a record |
+| `make -C verification boot` | the reset and boot-loader bench (simulation only, no record) |
 | `python3 -I verification/tools/lint_records.py` | the records tree (including the record the run just wrote) |
 | `python3 -I -m unittest discover -s verification/tools/tests -v` | every `test*.py` module under `tools/tests/`, discovered rather than listed, so a new module runs without a workflow edit -- today the linter against its good/bad fixtures, the flow-smoke gate grading against its passing/negative envelope fixtures, and the SERV privilege-probe tests (no PDK or EDA tools needed) |
 | `scripts/tests/test-setup-env.sh` | the two check modes of `setup-env.sh`, on a hermetic stub toolchain |

@@ -63,6 +63,26 @@ smoke:
 	$(PYTHON_BIN) -c 'import json,sys; rec,sha,coc,iv=sys.argv[1:]; json.dump({"commit":sha,"pdk_revision":"n/a, no PDK used (RTL simulation only)","tool_versions":{"cocotb":coc,"iverilog":iv},"command":"make -C verification smoke"}, open(rec+"/provenance.json","w"), indent=2); print("record:", rec)' $$rec "$$sha" "$$cocotb_run" "$$iverilog_run"; \
 	echo "smoke: PASS (record $$rec)"
 
+# Reset sequence and boot loaders (rtl/boot/): simulation only, writes no
+# record. `tools/record_boot.py` runs this plus synthesis and records both.
+BOOT_BUILD := $(ROOT)/sim_build/boot
+BOOT_RTL := $(addprefix $(ROOT)/../rtl/boot/,reset_sync.v boot_loader.v boot_pin_mux.v boot_top.v)
+
+.PHONY: boot
+boot:
+	$(CHECK_COCOTB)
+	$(CHECK_IVERILOG)
+	@mkdir -p $(BOOT_BUILD)
+	@rm -f $(BOOT_BUILD)/results.xml
+	$(MAKE) -B -f $(ROOT)/cocotb.mk \
+	    TESTDIR=$(ROOT)/tests/boot TOPLEVEL=tb_boot MODULE=test_boot \
+	    VERILOG_SOURCES="$(BOOT_RTL) $(ROOT)/tests/boot/tb_boot.v" \
+	    COCOTB_RESULTS_FILE=$(BOOT_BUILD)/results.xml \
+	    SIM_BUILD=$(BOOT_BUILD) >$(BOOT_BUILD)/boot.log 2>&1 \
+	    || { tail -60 $(BOOT_BUILD)/boot.log >&2; exit 1; }
+	@$(PYTHON_BIN) $(ROOT)/tools/check_results.py $(BOOT_BUILD)/results.xml \
+	    || { tail -60 $(BOOT_BUILD)/boot.log >&2; exit 1; }
+
 # The implementation-flow smoke run: request-driven through the pinned klt
 # (see ../flow/smoke/), gated on the six envelopes, recorded append-only.
 # The guard is the flow pin check -- PDK revision, klt, Yosys, OpenROAD --
