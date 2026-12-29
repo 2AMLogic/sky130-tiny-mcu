@@ -1,0 +1,298 @@
+{
+  "schema_version": 2,
+  "engine": "yosys",
+  "engine_version": "0.67+post",
+  "hdl_toplevel": "mcu_memory",
+  "parameters": {
+    "RF_REGS": 36
+  },
+  "defines": {},
+  "run_id": "run-fbe11a55996d4112a656439908d57630",
+  "status": "ok",
+  "instance_count": 4880,
+  "area_um2": 51574.464,
+  "sequential_area_um2": 1561.4976,
+  "instance_counts_by_type": {
+    "sky130_fd_sc_hd__a2111o_1": 2,
+    "sky130_fd_sc_hd__a2111oi_0": 29,
+    "sky130_fd_sc_hd__a2111oi_2": 3,
+    "sky130_fd_sc_hd__a211o_1": 3,
+    "sky130_fd_sc_hd__a211oi_1": 4,
+    "sky130_fd_sc_hd__a21oi_1": 18,
+    "sky130_fd_sc_hd__a221o_1": 22,
+    "sky130_fd_sc_hd__a221oi_1": 21,
+    "sky130_fd_sc_hd__a222oi_1": 48,
+    "sky130_fd_sc_hd__a22o_1": 29,
+    "sky130_fd_sc_hd__a22oi_1": 395,
+    "sky130_fd_sc_hd__a2bb2oi_1": 2,
+    "sky130_fd_sc_hd__a311oi_1": 1,
+    "sky130_fd_sc_hd__a31o_2": 1,
+    "sky130_fd_sc_hd__a31oi_1": 6,
+    "sky130_fd_sc_hd__a32o_1": 19,
+    "sky130_fd_sc_hd__a32oi_1": 248,
+    "sky130_fd_sc_hd__and2_0": 3,
+    "sky130_fd_sc_hd__and2_1": 3,
+    "sky130_fd_sc_hd__and2b_1": 1,
+    "sky130_fd_sc_hd__and3_1": 84,
+    "sky130_fd_sc_hd__and3b_1": 1,
+    "sky130_fd_sc_hd__and4_1": 8,
+    "sky130_fd_sc_hd__and4b_1": 8,
+    "sky130_fd_sc_hd__buf_1": 3,
+    "sky130_fd_sc_hd__buf_2": 53,
+    "sky130_fd_sc_hd__buf_4": 19,
+    "sky130_fd_sc_hd__buf_6": 6,
+    "sky130_fd_sc_hd__buf_8": 1,
+    "sky130_fd_sc_hd__clkbuf_1": 126,
+    "sky130_fd_sc_hd__dfxtp_1": 30,
+    "sky130_fd_sc_hd__dlxtp_1": 2048,
+    "sky130_fd_sc_hd__edfxtp_1": 32,
+    "sky130_fd_sc_hd__inv_1": 9,
+    "sky130_fd_sc_hd__mux2_2": 21,
+    "sky130_fd_sc_hd__mux2_4": 1,
+    "sky130_fd_sc_hd__mux2i_1": 2,
+    "sky130_fd_sc_hd__mux4_1": 6,
+    "sky130_fd_sc_hd__mux4_2": 1,
+    "sky130_fd_sc_hd__nand2_1": 179,
+    "sky130_fd_sc_hd__nand3_1": 220,
+    "sky130_fd_sc_hd__nand3b_1": 1,
+    "sky130_fd_sc_hd__nand4_1": 236,
+    "sky130_fd_sc_hd__nand4_2": 1,
+    "sky130_fd_sc_hd__nand4_4": 1,
+    "sky130_fd_sc_hd__nand4b_1": 5,
+    "sky130_fd_sc_hd__nand4b_2": 3,
+    "sky130_fd_sc_hd__nand4bb_1": 8,
+    "sky130_fd_sc_hd__nor2_1": 467,
+    "sky130_fd_sc_hd__nor2_2": 1,
+    "sky130_fd_sc_hd__nor2b_1": 47,
+    "sky130_fd_sc_hd__nor2b_4": 256,
+    "sky130_fd_sc_hd__nor3_1": 9,
+    "sky130_fd_sc_hd__nor3b_1": 1,
+    "sky130_fd_sc_hd__nor3b_2": 1,
+    "sky130_fd_sc_hd__nor4_1": 48,
+    "sky130_fd_sc_hd__nor4_2": 4,
+    "sky130_fd_sc_hd__nor4b_1": 7,
+    "sky130_fd_sc_hd__nor4b_4": 1,
+    "sky130_fd_sc_hd__nor4bb_1": 12,
+    "sky130_fd_sc_hd__o21a_1": 2,
+    "sky130_fd_sc_hd__o21ai_0": 16,
+    "sky130_fd_sc_hd__or2_2": 1,
+    "sky130_fd_sc_hd__or3_1": 2,
+    "sky130_fd_sc_hd__or4_1": 23,
+    "sky130_fd_sc_hd__or4b_1": 4,
+    "sky130_fd_sc_hd__or4b_2": 4,
+    "sky130_fd_sc_hd__or4bb_1": 3
+  },
+  "macros": [],
+  "macro_instance_counts_by_type": {},
+  "macro_instance_count": 0,
+  "cells_without_area": [],
+  "leakage_power_nw": 23.703339697400008,
+  "leakage_by_type_nw": {
+    "sky130_fd_sc_hd__a2111o_1": 0.001675069,
+    "sky130_fd_sc_hd__a2111oi_0": 0.0004219171,
+    "sky130_fd_sc_hd__a2111oi_2": 0.001074878,
+    "sky130_fd_sc_hd__a211o_1": 0.003137275,
+    "sky130_fd_sc_hd__a211oi_1": 0.0009781671,
+    "sky130_fd_sc_hd__a21oi_1": 0.001652086,
+    "sky130_fd_sc_hd__a221o_1": 0.002656795,
+    "sky130_fd_sc_hd__a221oi_1": 0.001777997,
+    "sky130_fd_sc_hd__a222oi_1": 0.00243475,
+    "sky130_fd_sc_hd__a22o_1": 0.004062747,
+    "sky130_fd_sc_hd__a22oi_1": 0.002575718,
+    "sky130_fd_sc_hd__a2bb2oi_1": 0.003382974,
+    "sky130_fd_sc_hd__a311oi_1": 0.0009691861,
+    "sky130_fd_sc_hd__a31o_2": 0.00290576,
+    "sky130_fd_sc_hd__a31oi_1": 0.001483519,
+    "sky130_fd_sc_hd__a32o_1": 0.00229652,
+    "sky130_fd_sc_hd__a32oi_1": 0.001246794,
+    "sky130_fd_sc_hd__and2_0": 0.001922138,
+    "sky130_fd_sc_hd__and2_1": 0.002665008,
+    "sky130_fd_sc_hd__and2b_1": 0.005299818,
+    "sky130_fd_sc_hd__and3_1": 0.005593908,
+    "sky130_fd_sc_hd__and3b_1": 0.007056872,
+    "sky130_fd_sc_hd__and4_1": 0.003400194,
+    "sky130_fd_sc_hd__and4b_1": 0.005986822,
+    "sky130_fd_sc_hd__buf_1": 0.001181018,
+    "sky130_fd_sc_hd__buf_2": 0.003934116,
+    "sky130_fd_sc_hd__buf_4": 0.00480474,
+    "sky130_fd_sc_hd__buf_6": 0.006050182,
+    "sky130_fd_sc_hd__buf_8": 0.007420199,
+    "sky130_fd_sc_hd__clkbuf_1": 0.001181018,
+    "sky130_fd_sc_hd__dfxtp_1": 0.008438635,
+    "sky130_fd_sc_hd__dlxtp_1": 0.00792823,
+    "sky130_fd_sc_hd__edfxtp_1": 0.009787006,
+    "sky130_fd_sc_hd__inv_1": 0.005326682,
+    "sky130_fd_sc_hd__mux2_2": 0.003919761,
+    "sky130_fd_sc_hd__mux2_4": 0.008210934,
+    "sky130_fd_sc_hd__mux2i_1": 0.005890537,
+    "sky130_fd_sc_hd__mux4_1": 0.01050188,
+    "sky130_fd_sc_hd__mux4_2": 0.006370509,
+    "sky130_fd_sc_hd__nand2_1": 0.00211796,
+    "sky130_fd_sc_hd__nand3_1": 0.001027398,
+    "sky130_fd_sc_hd__nand3b_1": 0.001398257,
+    "sky130_fd_sc_hd__nand4_1": 0.0005259485,
+    "sky130_fd_sc_hd__nand4_2": 0.005210424,
+    "sky130_fd_sc_hd__nand4_4": 0.00324799,
+    "sky130_fd_sc_hd__nand4b_1": 0.001031096,
+    "sky130_fd_sc_hd__nand4b_2": 0.008080333,
+    "sky130_fd_sc_hd__nand4bb_1": 0.001899441,
+    "sky130_fd_sc_hd__nor2_1": 0.0019697,
+    "sky130_fd_sc_hd__nor2_2": 0.001922514,
+    "sky130_fd_sc_hd__nor2b_1": 0.002179742,
+    "sky130_fd_sc_hd__nor2b_4": 0.007258346,
+    "sky130_fd_sc_hd__nor3_1": 0.0009251654,
+    "sky130_fd_sc_hd__nor3b_1": 0.001296897,
+    "sky130_fd_sc_hd__nor3b_2": 0.003101648,
+    "sky130_fd_sc_hd__nor4_1": 0.0005011251,
+    "sky130_fd_sc_hd__nor4_2": 0.0009644675,
+    "sky130_fd_sc_hd__nor4b_1": 0.000908253,
+    "sky130_fd_sc_hd__nor4b_4": 0.007611379,
+    "sky130_fd_sc_hd__nor4bb_1": 0.003199805,
+    "sky130_fd_sc_hd__o21a_1": 0.002208678,
+    "sky130_fd_sc_hd__o21ai_0": 0.001038509,
+    "sky130_fd_sc_hd__or2_2": 0.002404548,
+    "sky130_fd_sc_hd__or3_1": 0.001284555,
+    "sky130_fd_sc_hd__or4_1": 0.0008534742,
+    "sky130_fd_sc_hd__or4b_1": 0.002142213,
+    "sky130_fd_sc_hd__or4b_2": 0.00178558,
+    "sky130_fd_sc_hd__or4bb_1": 0.003606166
+  },
+  "timing": {
+    "source": "abc_stime",
+    "wire_load": null,
+    "critical_path_ps": 2274.88,
+    "delay_target_ps": null,
+    "regions": [
+      {
+        "module": "$paramod$1fa89d94bddc2a81e1c313a7827e793b20fe5e99\\servile_rf_mem_if",
+        "critical_path_ps": 1019.79
+      },
+      {
+        "module": "latch_byte",
+        "critical_path_ps": 146.7
+      },
+      {
+        "module": "mcu_memory",
+        "critical_path_ps": 663.87
+      },
+      {
+        "module": "latch_ram",
+        "critical_path_ps": 2274.88
+      }
+    ]
+  },
+  "clock_targets": {
+    "clocks": [],
+    "delay_target_ps": null,
+    "delay_target_basis": "none",
+    "per_clock_enforced": false
+  },
+  "sta": null,
+  "sta_unavailable_reason": "the optional klt_statime_native extension is not installed (it is not shipped with the published klayout-tools package), so no gate-level static timing analysis was attempted -- from a repo checkout, run `uv sync --group statime` (or `maturin develop --release` inside native/statime/) and re-run to populate `sta`; from an installed package, `klt sta` with a `verilog` request gives a netlist-level timing estimate (needs OpenSTA)",
+  "structural": {
+    "latches": 0,
+    "expected_latches": 0,
+    "unexpected_latches": 0,
+    "comb_loops": 0,
+    "multi_driven": 0,
+    "has_critical": false
+  },
+  "cell_exclusions": {
+    "mode": "additive",
+    "requested": [],
+    "library_defaults": [
+      "sky130_fd_sc_hd__lpflow_*",
+      "sky130_fd_sc_hd__probe*"
+    ],
+    "effective": [
+      "sky130_fd_sc_hd__lpflow_*",
+      "sky130_fd_sc_hd__probe*"
+    ],
+    "validated": null,
+    "engine_supports_dont_use": true
+  },
+  "abc_constr": {
+    "source": "builtin",
+    "driving_cell": "sky130_fd_sc_hd__buf_1",
+    "load_ff": 5.0
+  },
+  "warnings": {
+    "total": 1,
+    "by_category": {
+      "latch_inferred": 1
+    },
+    "representatives": [
+      {
+        "category": "latch_inferred",
+        "count": 1,
+        "text": "Latch inferred for signal `\\latch_byte.\\o_data' from process `\\latch_byte.$proc$rtl/latch_ram.v:50$550': $auto$proc_dlatch.cc:547:proc_dlatch$2203"
+      }
+    ]
+  },
+  "memory_mapping": {
+    "status": "none_detected",
+    "reason": null,
+    "modules": [],
+    "script_path": {
+      "path": "verification/sim_build/memory/run.5H72HR/.klt/synthesize/run-fbe11a55996d4112a656439908d57630/mcu_memory_memory_evidence.ys",
+      "scope": "repo"
+    }
+  },
+  "blackbox_modules": [],
+  "netlist_path": {
+    "path": "verification/sim_build/memory/run.5H72HR/.klt/synthesize/run-fbe11a55996d4112a656439908d57630/mcu_memory_synth.v",
+    "scope": "repo"
+  },
+  "netlist_sha256": "84384560546af11a5c3619d365103dc869de8c9a037d94af14dbb50d1f774fcb",
+  "script_path": {
+    "path": "verification/sim_build/memory/run.5H72HR/.klt/synthesize/run-fbe11a55996d4112a656439908d57630/synth_mcu_memory.ys",
+    "scope": "repo"
+  },
+  "run_script_path": {
+    "path": "verification/sim_build/memory/run.5H72HR/.klt/synthesize/run-fbe11a55996d4112a656439908d57630/synth_mcu_memory.run.ys",
+    "scope": "repo"
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klayout_version": "0.30.12",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": {
+      "name": "sky130_fd_sc_hd__tt_025C_1v80",
+      "content_hash": "sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:5decfe9ea47e31e0017d71fdd7cb23b6596401660df6dfdc48a9dd9211f704b5",
+      "role": "source"
+    },
+    "parameters": {
+      "RF_REGS": 36
+    },
+    "defines": {}
+  },
+  "equivalence": null,
+  "restructuring": null,
+  "arithmetic": null,
+  "baseline": null,
+  "latch_map": {
+    "mapped": {
+      "positive": {
+        "cell": "sky130_fd_sc_hd__dlxtp_1",
+        "enable": "GATE",
+        "data": "D",
+        "q": "Q"
+      }
+    },
+    "validated": true,
+    "techmap_path": {
+      "path": "verification/sim_build/memory/run.5H72HR/.klt/synthesize/run-fbe11a55996d4112a656439908d57630/mcu_memory_latch_map.v",
+      "scope": "repo"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema": "klt.synthesize.request/1",
+  "engine": "yosys",
+  "sources": [
+    "../../rtl/tiny_periph.v",
+    "../../rtl/periph_timer.v",
+    "../../rtl/periph_uart.v",
+    "../../rtl/periph_gpio.v"
+  ],
+  "hdl_toplevel": "tiny_periph",
+  "pdk": {
+    "cell_library": "sky130_fd_sc_hd",
+    "corner": "tt_025C_1v80"
+  },
+  "constraints": { "clock_period_ns": 62.5 },
+  "outputs": { "dir": "../build/periph/synth" }
+}

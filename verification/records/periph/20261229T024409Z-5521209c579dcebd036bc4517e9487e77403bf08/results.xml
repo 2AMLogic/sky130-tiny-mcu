@@ -1,0 +1,18 @@
+<testsuites name="results">
+  <testsuite name="all" package="all">
+    <property name="random_seed" value="1798512192" />
+    <testcase name="registers_widths_and_access" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="79" time="0.024971961975097656" sim_time_ns="2535.0" ratio_time="101513.84991407294" />
+    <testcase name="unmapped_reads_zero_writes_ignored" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="126" time="0.09813880920410156" sim_time_ns="10425.0" ratio_time="106227.08879948691" />
+    <testcase name="acknowledge_is_one_clock" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="150" time="0.0011589527130126953" sim_time_ns="125.0" ratio_time="107855.9967084962" />
+    <testcase name="timer_counts_and_wraps" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="193" time="0.008521556854248047" sim_time_ns="895.0" ratio_time="105027.75670080018" />
+    <testcase name="timer_irq_deadlines" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="206" time="0.15254974365234375" sim_time_ns="13705.000000000002" ratio_time="89839.54788697175" />
+    <testcase name="uart_transmit" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="258" time="1.8371303081512451" sim_time_ns="227345.0" ratio_time="123750.06769595105" />
+    <testcase name="uart_divisor_zero_and_first_edge" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="312" time="0.20650577545166016" sim_time_ns="32834.99999999997" ratio_time="159002.81688579766" />
+    <testcase name="uart_receive_tolerance" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="353" time="50.134474754333496" sim_time_ns="5258575.0" ratio_time="104889.40047278469" />
+    <testcase name="uart_bad_stop_and_false_start" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="382" time="0.22409367561340332" sim_time_ns="44395.0" ratio_time="198109.1161028048" />
+    <testcase name="uart_ready_and_data_register" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="406" time="0.07438445091247559" sim_time_ns="13505.0" ratio_time="181556.76131683285" />
+    <testcase name="uart_read_on_completion_edge" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="448" time="0.25635337829589844" sim_time_ns="44295.0" ratio_time="172788.82882078525" />
+    <testcase name="gpio_outputs_enables_inputs" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="497" time="0.005733966827392578" sim_time_ns="665.0" ratio_time="115975.5575883576" />
+    <testcase name="pinmux_and_reset" classname="test_periph" file="<repo>/verification/tests/periph/test_periph.py" lineno="527" time="0.0072782039642333984" sim_time_ns="605.0" ratio_time="83124.90320044551" />
+  </testsuite>
+</testsuites>

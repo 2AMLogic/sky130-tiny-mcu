@@ -3,6 +3,10 @@
 #   make -C verification smoke        harness smoke test on tests/smoke/ (a
 #                                     trivial counter DUT, not design RTL),
 #                                     recorded under records/smoke/
+#   make -C verification memory       RTL retention, memory bus and RF tests
+#   make -C verification memory-mapped  same checks plus sky130 mapping and record
+#   make -C verification periph       standalone timer/UART/GPIO tests on
+#                                     ../rtl/ (recorded by tools/run_periph.py)
 #   make -C verification flow-smoke   run the smoke DUT through the six
 #                                     implementation-flow verbs (synthesize,
 #                                     place-and-route, sta, drc, lvs, erc)
@@ -95,6 +99,26 @@ boot:
 flow-smoke:
 	@cd $(ROOT)/.. && $(PYTHON_BIN) -I verification/tools/run_flow_smoke.py
 
+# Standalone peripheral tests (rtl/, issue #90). No record is written here;
+# `python3 -I verification/tools/run_periph.py` runs this target plus the
+# area synthesis and records both under records/periph/.
+PERIPH_BUILD := $(ROOT)/sim_build/periph
+RTL := $(abspath $(ROOT)/../rtl)
+
+.PHONY: periph
+periph:
+	$(CHECK_COCOTB)
+	$(CHECK_IVERILOG)
+	@mkdir -p $(PERIPH_BUILD)
+	@rm -f $(PERIPH_BUILD)/results.xml
+	$(MAKE) -f $(ROOT)/cocotb.mk \
+	    TESTDIR=$(ROOT)/tests/periph TOPLEVEL=tiny_periph MODULE=test_periph \
+	    VERILOG_SOURCES="$(RTL)/tiny_periph.v $(RTL)/periph_timer.v $(RTL)/periph_uart.v $(RTL)/periph_gpio.v" \
+	    COCOTB_HDL_TIMEUNIT=1ns COCOTB_HDL_TIMEPRECISION=100ps \
+	    COCOTB_RESULTS_FILE=$(PERIPH_BUILD)/results.xml \
+	    SIM_BUILD=$(PERIPH_BUILD)
+	@! grep -q -E '<(failure|error)' $(PERIPH_BUILD)/results.xml
+
 # All wrapper simulations compile the same verified sources and memory model.
 CORE_TEST := $(ROOT)/tests/core
 SERV := $(ROOT)/sim_build/serv
@@ -129,3 +153,9 @@ core-synth: core-pin
 	@cd $(ROOT)/.. && scripts/setup-env.sh --check-synth >&2 && \
 	    klt=$$(scripts/setup-env.sh --klt-bin) && mkdir -p .klt && \
 	    TMPDIR=.klt PDK_ROOT="$${PDK_ROOT:-$$HOME/.ciel}" $$klt synthesize --pdk sky130A --format json flow/core/synth.json
+
+.PHONY: memory memory-mapped
+memory memory-mapped: core-pin
+	$(CHECK_COCOTB)
+	$(CHECK_IVERILOG)
+	@cd $(ROOT)/.. && bash verification/tests/memory/run.sh $@

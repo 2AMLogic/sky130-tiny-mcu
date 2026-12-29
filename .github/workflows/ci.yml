@@ -1,7 +1,7 @@
 name: CI
 
-# Runs the harness, SERV wrapper program and records linter on every pull
-# request, merge-group entry and push to main.
+# Runs the harness, RTL simulation benches and records linter
+# on every pull request, merge-group entry and push to main.
 # - No path filters; a started main run is never cancelled.
 # - Each merge-queue entry gets its own concurrency group keyed on its head
 #   SHA, so a queued entry is never superseded while pending.
@@ -78,19 +78,26 @@ jobs:
         run: |
           . .venv/bin/activate
           make -C verification boot
+      - name: Peripheral RTL tests (issue #90)
+        run: |
+          . .venv/bin/activate
+          make -C verification periph
       - name: Pinned SERV wrapper and changed-source check
         run: |
           . .venv/bin/activate
           make -C verification core-smoke
           scripts/tests/test-core-pin.sh
+      - name: Shared latch memory RTL
+        run: |
+          . .venv/bin/activate
+          make -C verification memory
       - name: Records linter and its fixture test
         run: |
           python3 -I verification/tools/lint_records.py
           python3 -I -m unittest discover -s verification/tools/tests -v
       - name: setup-env check-mode fixture test (issue #21)
         # Hermetic: every tool is a stub, so this runs on the bare runner and
-        # pins both --check (simulation pins only, the shape this job needs)
-        # and --check-flow (fail, never skip, on a flow-pin problem).
+        # exercises --check, --check-synth and --check-flow.
         run: |
           scripts/tests/test-setup-env.sh
       - name: WORK_PLAN stamp guard and its fixture test (issue #11)
