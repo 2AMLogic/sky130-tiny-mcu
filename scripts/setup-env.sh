@@ -9,6 +9,8 @@
 #                                      on a runner with no PDK, klt, Yosys or
 #                                      OpenROAD installed, so this mode keeps
 #                                      verifying only the simulation pins.
+#   scripts/setup-env.sh --check-synth verify the synthesis pins (PDK, klt,
+#                                      its klayout engine and Yosys).
 #   scripts/setup-env.sh --check-flow  the simulation pins above plus every
 #                                      implementation-flow pin (PDK revision,
 #                                      klt version, the klayout engine it
@@ -241,13 +243,17 @@ run_check() {
     echo "environment matches the pins"
 }
 
-run_check_flow() {
+check_synth_tools() {
     check_klayout_pin_floor
-    check_tool iverilog "version ${PIN_IVERILOG} " iverilog -V
-    check_cocotb
     check_pdk
     check_klt
     check_tool yosys "Yosys ${PIN_YOSYS} (git sha1 ${PIN_YOSYS_SHA}" yosys -V
+}
+
+run_check_flow() {
+    check_tool iverilog "version ${PIN_IVERILOG} " iverilog -V
+    check_cocotb
+    check_synth_tools
     check_tool openroad "${PIN_OPENROAD}" openroad -version
     if [[ "$FAILED" -ne 0 ]]; then echo "environment does not match the flow pins" >&2; exit 1; fi
     echo "environment matches the flow pins"
@@ -255,8 +261,9 @@ run_check_flow() {
 
 case "${1:-}" in
     --check|"") run_check ;;
+    --check-synth) check_synth_tools; exit "$FAILED" ;;
     --check-flow) run_check_flow ;;
     --fetch-pdk) fetch_pdk; run_check_flow ;;
     --klt-bin) resolve_klt ;;
-    *)          echo "usage: $0 [--check|--check-flow|--fetch-pdk|--klt-bin]" >&2; exit 2 ;;
+    *)          echo "usage: $0 [--check|--check-synth|--check-flow|--fetch-pdk|--klt-bin]" >&2; exit 2 ;;
 esac

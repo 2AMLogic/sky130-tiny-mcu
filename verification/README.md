@@ -7,7 +7,7 @@ party can run.
 
 | Path | Holds |
 | --- | --- |
-| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `flow-smoke` for the implementation flow — the two targets until design RTL exists |
+| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `flow-smoke` for the implementation flow — see also the SERV wrapper targets below |
 | `tests/smoke/` | the harness smoke test (`make smoke`): a trivial counter DUT and its cocotb module, self-contained, **not** design RTL |
 | `tools/lint_records.py` | linter for `records/` (stdlib only) |
 | `tools/run_flow_smoke.py` | the implementation-flow runner (`make flow-smoke`): drives the six `klt` verbs request-by-request, gates on their JSON envelopes, writes the append-only `records/flow-smoke/` record |
@@ -38,6 +38,46 @@ Adding a testbench: put it in `tests/<name>/` and add a target to the
 `Makefile` that starts with the `$(CHECK_COCOTB)` / `$(CHECK_IVERILOG)` guards
 and sets `TESTDIR`, `TOPLEVEL`, `MODULE`, `VERILOG_SOURCES` and `SIM_BUILD`
 for [`cocotb.mk`](cocotb.mk), as `smoke` does.
+
+## SERV wrapper
+
+From the repository root, with the simulation environment above active:
+
+```sh
+make -C verification core-smoke
+scripts/tests/test-core-pin.sh
+```
+
+`core-smoke` fetches and checks the [pinned sources](../rtl/README.md) before
+Icarus compiles `tiny_mcu_core`. The seven-word program computes 42 in x31,
+stores it to RAM, loads it into x2, and writes it on the extension bus. The
+cocotb test checks the write address, byte enables and value within 1,000
+clocks. The second command changes a disposable checkout and checks the failure
+diagnostic. Both run in hosted CI.
+
+For the full wrapper signature run on Linux x86-64, install Verilator with
+`--binary --timing` support, a C++ compiler and the
+`riscv64-unknown-elf-{gcc,nm,objcopy}` tools. Run:
+
+```sh
+make -C verification core-isa
+```
+
+The runner fetches riscv-arch-test 3.10.0 at the revision in decision 0007.
+It compiles the same 38 I programs and Fencei for both the wrapper and the
+RV32 SAIL binary in the SERV pin, with each model’s own header and linker
+script. The wrapper uses the same bench as CI with 2 MiB of test memory.
+Each program must halt, emit its ELF-declared word count and match SAIL word
+for word. A successful run writes the per-program table and compressed
+signatures under `verification/sim_build/core-isa/`. The [record](records/core/)
+lists the tools used. The CSR/trap subset remains deferred.
+
+For cell mapping, install the pinned klt, klayout, Yosys and sky130A PDK as
+described below. Run `make -sC verification core-synth` to verify the source
+and synthesis pins and emit the klt JSON report. The
+[synthesis request](../flow/core/synth.json) maps only the wrapper hierarchy
+at the HD TT corner. The testbench, memories and peripheral logic are outside
+the measured boundary. Each run writes a fresh netlist under `flow/core/.klt/`.
 
 ## Cold start, implementation flow (`make flow-smoke`)
 
@@ -109,9 +149,8 @@ Specific to this block:
   here, driving `klt` request documents under `../flow/smoke/` — the
   sibling's flow requests (at `b201244`) are the pattern, but the requests,
   the gates and the runner are this repo's own
-- a single sim target (`smoke`) plus the flow target -- no
-  xbar/periph/boot/SoC/gate targets, no `tests/lib` shared bench core, no
-  models
+- the SERV wrapper program and RV32I/Zifencei signature runner under
+  `tests/core/`
 - `pdk_revision` in smoke provenance is the explicit note
   `"n/a, no PDK used (RTL simulation only)"`; the flow-smoke provenance
   probes the real open_pdks revision from the installed PDK (the flow pins
@@ -131,6 +170,7 @@ queue entries and pushes to `main`:
 | `scripts/setup-env.sh --check` | the whole environment verified against both pins before anything runs; fails, never skips, on a mismatch |
 | without cocotb, `make smoke` must fail | the fail-not-skip guard, exercised against the runner's bare `python3` |
 | `make -C verification smoke` | the smoke test, on a clean checkout, writing a record |
+| `make -C verification core-smoke`, `scripts/tests/test-core-pin.sh` | the checked SERV wrapper executes its program, and a changed source fails verification |
 | `python3 -I verification/tools/lint_records.py` | the records tree (including the record the run just wrote) |
 | `python3 -I -m unittest discover -s verification/tools/tests -v` | every `test*.py` module under `tools/tests/`, discovered rather than listed, so a new module runs without a workflow edit -- today the linter against its good/bad fixtures, the flow-smoke gate grading against its passing/negative envelope fixtures, and the SERV privilege-probe tests (no PDK or EDA tools needed) |
 | `scripts/tests/test-setup-env.sh` | the two check modes of `setup-env.sh`, on a hermetic stub toolchain |
