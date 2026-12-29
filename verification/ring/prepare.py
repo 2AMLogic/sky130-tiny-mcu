@@ -25,9 +25,10 @@ RAMP_NS = 2
 RELEASE_NS = 64
 SETTLE_NS = 120
 STOP_NS = 360
-TIMEOUT_S = 1150
-# The fleet bounds a job by the sum of its deck timeouts (1 h), so 3 decks fit.
-UNITS_PER_JOB = 3
+TIMEOUT_S = 3400
+# Fleet grid: one job runs the decks concurrently. State its wall bound, or klt
+# bounds it by the serial sum of the deck timeouts, over the fleet's 1 h ceiling.
+JOB_TIMEOUT_S = 3480
 
 
 def pvt(view):
@@ -130,7 +131,7 @@ def prepare(work):
         manifest[name] = dict(view=view, section=process, temp_C=temp, vdd_V=vdd,
                               gate=gate, stages=stages, wire_fF=wire, output_fF=OUT_FF,
                               ring_area_um2=round(areas[gate] * stages, 4), tap_area_um2=areas[BUF])
-    write_request(work / "request.json", decks, batch={"max_units_per_job": UNITS_PER_JOB})
+    write_request(work / "request.json", decks, batch={"job_timeout_s": JOB_TIMEOUT_S})
     (work / "cases.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return revision
 

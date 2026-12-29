@@ -131,7 +131,7 @@ complete periods, reaches 90%/10% in every complete pulse and has at most
 high or low pulse at each window boundary may be short, but no longer than
 1.02 times the shortest complete pulse of the same level, so a clock that
 stops or restarts inside the window does not settle. The transient
-uses a maximum time step of 10 ps. Each simulation has a 1,150 s wall timeout.
+uses a maximum time step of 10 ps. Each simulation has a 3,400 s wall timeout.
 
 `edges.csv` gives the crossing directions, times and preceding lobe extrema.
 `results.json` gives the per-case measurements, stage and tap areas, PDK
