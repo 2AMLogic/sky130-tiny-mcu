@@ -96,13 +96,20 @@ class RingMeasurement(unittest.TestCase):
 
 class RingGridReport(unittest.TestCase):
     def test_splits_units_reports_absent_cases_and_rejects_duplicates(self):
-        data = {"outdir": "out", "units": [{"id": "a"}]}
+        data = {"units": [{"id": "a", "status": "pass"}]}
         reports = measure.grid_reports(data, ["a", "b"])
-        self.assertEqual(reports["a"], {"units": [{"id": "a"}], "outdir": "out"})
+        self.assertEqual(reports["a"], {"units": data["units"]})
         self.assertNotIn("units", reports["b"])
         data["units"] *= 2
         with self.assertRaisesRegex(ValueError, "duplicate case"):
             measure.grid_reports(data, ["a"])
+
+    def test_rerun_replaces_only_a_case_that_did_not_pass(self):
+        data = {"units": [{"id": "a", "status": "error"}]}
+        rerun = {"units": [{"id": "a", "status": "pass"}]}
+        self.assertEqual(measure.grid_reports(data, ["a"], [rerun])["a"], rerun)
+        with self.assertRaisesRegex(ValueError, "rerun of a passing case"):
+            measure.grid_reports(rerun, ["a"], [rerun])
 
 
 if __name__ == "__main__":

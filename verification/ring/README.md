@@ -11,6 +11,14 @@ tap, so the connection is independent of Yosys instance names.
 For a different odd count, set the Verilog parameter
 `STAGES` at elaboration.
 
+## Records and candidate decision
+
+**Candidate: 739 `inv_1` stages with the `buf_1` tap, pre-layout.** All 20
+full-size corner/load runs settled. At nominal TT with the estimated wire
+load the longest period is 41.754 ns, inside the proposed 62.5 ns. Five
+slow-corner runs exceed 62.5 ns, where the proposed target states no limit.
+[Full grid record](../records/ring-oscillator/@REC@/README.md)
+
 The first record covers the loaded nominal ring and its even-stage control.
 [Measurements and replay provenance](../records/ring-oscillator/20261229T025748Z-cd7071ae6f85/README.md)
 
@@ -28,18 +36,29 @@ work=flow/build/ring-study
 python3 verification/ring/prepare.py "$work"
 ```
 
-On a fleet-enabled submitter, use the repository's pinned klt with its
-configured batch submit profile and provision script. Each request runs
-one transient on the fleet. The measured samples and executing PDK stamp
-come back with the unit report. On workers with a read-only uv tools
-directory, set `UV_TOOL_DIR="$work/uv-tools"` in the environment for `uvx`.
+On a fleet-enabled submitter, use a klt that accepts a deck-list request
+with a stated `batch.job_timeout_s`, with its configured batch submit profile
+and provision script. The top-level `request.json` runs all 23 transients
+concurrently in one fleet job, bounded at 3,480 s. The measured samples and
+executing PDK stamp come back with the job.
 
 ```sh
-read -r -a klt_cmd <<< "$(scripts/setup-env.sh --klt-bin)"  # Bash
-"${klt_cmd[@]}" sim --batch-set "$work"/*/request.json --wait-for-capacity 600 \
+klt sim "$work/request.json" --backend batch --wait-for-capacity 600 \
   -o "$work/output" --format json > "$work/grid.json"
 python3 verification/ring/measure.py "$work"
 ```
+
+A case that fails in the fleet job can be run again on its own. The reducer
+takes each `rerun-*.json` report in place of a grid case that did not pass.
+
+```sh
+case=tt_025C_1v80-nand2_1-511-wire
+klt sim "$work/$case/request.json" --backend local -o "$work/output" \
+  --format json > "$work/rerun-$case.json"
+```
+
+The second command overwrites `$work/output/report.json`, which the reducer
+does not read.
 
 For a debug run at the loaded nominal operating point, use the odd ring and
 its matched even control in a fresh scratch directory prepared as above.

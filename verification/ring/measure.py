@@ -111,7 +111,7 @@ def measure(work, name, case, report, writer):
         return dict(result, status=unit["status"], diagnostics=unit["diagnostics"])
     if expected != unit["deck_sha256"] or unit["missing_outputs"]:
         raise ValueError("deck identity mismatch or missing outputs")
-    directory = Path(report["outdir"]) / name
+    directory = work / "output" / name
     stamp = (directory / "pdk-sources.txt").read_text().splitlines()
     # Read the executing host's stamp, including for a batch simulation.
     revision, = [line.split()[1] for line in stamp if line.startswith("open_pdks ")]
@@ -126,16 +126,23 @@ def measure(work, name, case, report, writer):
     return result
 
 
-def grid_reports(data, planned):
-    """Split the combined grid report into one single-unit report per case."""
-    reports = dict.fromkeys(planned, {"error": data.get("error")})
-    received = set()
+def grid_reports(data, planned, reruns=()):
+    """Split the combined grid report into one single-unit report per case.
+
+    A rerun report replaces a case only when the grid run did not pass it.
+    """
+    units = {}
     for unit in data.get("units", []):
-        name = unit["id"]
-        if name in received:
-            raise ValueError(f"duplicate case {name}")
-        received.add(name)
-        reports[name] = {"units": [unit], "outdir": data["outdir"]}
+        if unit["id"] in units:
+            raise ValueError(f"duplicate case {unit['id']}")
+        units[unit["id"]] = unit
+    for rerun in reruns:
+        unit, = rerun["units"]
+        if units.get(unit["id"], {}).get("status") == "pass":
+            raise ValueError(f"rerun of a passing case {unit['id']}")
+        units[unit["id"]] = unit
+    reports = dict.fromkeys(planned, {"error": data.get("error")})
+    reports.update({name: {"units": [unit]} for name, unit in units.items()})
     return reports
 
 
@@ -148,7 +155,8 @@ def summarize(work, debug_pair):
         reports = {nominal: read_report(work / "nominal.json"),
                    control: read_report(work / "control.json")}
     else:
-        reports = grid_reports(read_report(work / "grid.json"), planned)
+        reruns = [read_json(path) for path in sorted(work.glob("rerun-*.json"))]
+        reports = grid_reports(read_report(work / "grid.json"), planned, reruns)
     results = {}
     with (work / "edges.csv").open("w", newline="") as csvfile:
         writer = csv.writer(csvfile, lineterminator="\n")
