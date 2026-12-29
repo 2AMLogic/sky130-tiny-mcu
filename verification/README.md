@@ -7,7 +7,7 @@ party can run.
 
 | Path | Holds |
 | --- | --- |
-| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `flow-smoke` for the implementation flow — the two targets until design RTL exists |
+| `Makefile`, `cocotb.mk` | the runner entry point for `smoke`, `flow-smoke`, `memory` and `memory-mapped` |
 | `tests/smoke/` | the harness smoke test (`make smoke`): a trivial counter DUT and its cocotb module, self-contained, **not** design RTL |
 | `tools/lint_records.py` | linter for `records/` (stdlib only) |
 | `tools/run_flow_smoke.py` | the implementation-flow runner (`make flow-smoke`): drives the six `klt` verbs request-by-request, gates on their JSON envelopes, writes the append-only `records/flow-smoke/` record |
@@ -38,6 +38,26 @@ Adding a testbench: put it in `tests/<name>/` and add a target to the
 `Makefile` that starts with the `$(CHECK_COCOTB)` / `$(CHECK_IVERILOG)` guards
 and sets `TESTDIR`, `TOPLEVEL`, `MODULE`, `VERILOG_SOURCES` and `SIM_BUILD`
 for [`cocotb.mk`](cocotb.mk), as `smoke` does.
+
+## Shared memory
+
+With the simulation environment active, run `make -C verification memory`.
+It fetches the pinned SERV revision on the first run and uses its unmodified
+Servile adapter. Icarus exercises every physical byte, all Wishbone lane
+masks, protected addresses, the loader and RF arbitration in both register
+configurations. The same retention test must report the victim byte on a
+deliberately broken decoder. A CSR-on Servile program checks that consecutive
+CSR instructions can interrupt a fetch and still return both expected values.
+
+With the pinned sky130A PDK, Yosys and klt installed as described below, run
+`make -C verification memory-mapped`. It repeats the RTL checks, synthesizes
+both register configurations from [the memory request](../flow/memory/synth.json)
+and counts the storage cells in each emitted netlist. Icarus exercises the
+mapped wrapper and its actual array module using the PDK functional cell
+models at zero delay. The synthesis reports, test results and tool versions
+are recorded under [records/memory/](records/memory/) for committed inputs.
+Runs with local input changes keep their results in `sim_build/memory/`. Routed pulse width,
+setup and hold across the ten corners remain for physical verification.
 
 ## Cold start, implementation flow (`make flow-smoke`)
 
@@ -109,9 +129,8 @@ Specific to this block:
   here, driving `klt` request documents under `../flow/smoke/` — the
   sibling's flow requests (at `b201244`) are the pattern, but the requests,
   the gates and the runner are this repo's own
-- a single sim target (`smoke`) plus the flow target -- no
-  xbar/periph/boot/SoC/gate targets, no `tests/lib` shared bench core, no
-  models
+- the shared firmware and RF latch-array bench (`memory`) and its local
+  sky130 gate-level simulation (`memory-mapped`)
 - `pdk_revision` in smoke provenance is the explicit note
   `"n/a, no PDK used (RTL simulation only)"`; the flow-smoke provenance
   probes the real open_pdks revision from the installed PDK (the flow pins
@@ -131,6 +150,7 @@ queue entries and pushes to `main`:
 | `scripts/setup-env.sh --check` | the whole environment verified against both pins before anything runs; fails, never skips, on a mismatch |
 | without cocotb, `make smoke` must fail | the fail-not-skip guard, exercised against the runner's bare `python3` |
 | `make -C verification smoke` | the smoke test, on a clean checkout, writing a record |
+| `make -C verification memory` | RTL retention, negative control, memory/RF transactions and the CSR fetch test |
 | `python3 -I verification/tools/lint_records.py` | the records tree (including the record the run just wrote) |
 | `python3 -I -m unittest discover -s verification/tools/tests -v` | every `test*.py` module under `tools/tests/`, discovered rather than listed, so a new module runs without a workflow edit -- today the linter against its good/bad fixtures, the flow-smoke gate grading against its passing/negative envelope fixtures, and the SERV privilege-probe tests (no PDK or EDA tools needed) |
 | `scripts/tests/test-setup-env.sh` | the two check modes of `setup-env.sh`, on a hermetic stub toolchain |

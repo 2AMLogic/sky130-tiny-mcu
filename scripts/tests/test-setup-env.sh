@@ -252,6 +252,14 @@ log_has "  ...reporting the klayout engine at the pin" "^ok    klayout +0\\.30\\
 CASE_ENV=(COCOTB_V= PDK_ROOT="$work/pdk")
 run_case 1 "--check-flow still verifies the simulation pins (cocotb missing)"
 
+# The core-only synthesis target uses the same mapping pins without OpenROAD.
+MODE=(--check-synth)
+CASE_ENV=("${FLOW_OK[@]}" OPENROAD_V=absent)
+run_case 0 "--check-synth accepts the synthesis toolchain alone"
+CASE_ENV=("${FLOW_OK[@]}" YOSYS_V=0.44)
+run_case 1 "--check-synth fails on a Yosys mismatch"
+log_has "  ...naming Yosys" "^FAIL  yosys "
+
 # ---- --klt-bin resolution order ----------------------------------------------
 CASE_ENV=(KLT_V=0.9.3.dev1)
 resolve_case "--klt-bin ignores a PATH klt off the pin" "uvx --from klayout-tools==0.9.2 --with klayout==0.30.12 klt"

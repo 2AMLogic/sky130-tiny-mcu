@@ -3,6 +3,8 @@
 #   make -C verification smoke        harness smoke test on tests/smoke/ (a
 #                                     trivial counter DUT, not design RTL),
 #                                     recorded under records/smoke/
+#   make -C verification memory       RTL retention, memory bus and RF tests
+#   make -C verification memory-mapped  same checks plus sky130 mapping and record
 #   make -C verification flow-smoke   run the smoke DUT through the six
 #                                     implementation-flow verbs (synthesize,
 #                                     place-and-route, sta, drc, lvs, erc)
@@ -13,7 +15,7 @@
 #
 # Copied by pattern from sky130-riscv-soc's verification/Makefile (source
 # commit in verification/README.md), cut down to the targets this block
-# needs while it has no design RTL yet. A new test directory under
+# needs. A new test directory under
 # tests/<name>/ adds a target the same way.
 # Needs cocotb (pinned in ../scripts/setup-env.sh) and iverilog on PATH.
 # Fails, rather than skips, when either is missing.
@@ -74,3 +76,9 @@ smoke:
 .PHONY: flow-smoke
 flow-smoke:
 	@cd $(ROOT)/.. && $(PYTHON_BIN) -I verification/tools/run_flow_smoke.py
+
+.PHONY: memory memory-mapped
+memory memory-mapped:
+	$(CHECK_COCOTB)
+	$(CHECK_IVERILOG)
+	@cd $(ROOT)/.. && bash verification/tests/memory/run.sh $@
