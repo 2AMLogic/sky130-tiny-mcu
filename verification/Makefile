@@ -13,7 +13,7 @@
 #
 # Copied by pattern from sky130-riscv-soc's verification/Makefile (source
 # commit in verification/README.md), cut down to the targets this block
-# needs while it has no design RTL yet. A new test directory under
+# needs. A new test directory under
 # tests/<name>/ adds a target the same way.
 # Needs cocotb (pinned in ../scripts/setup-env.sh) and iverilog on PATH.
 # Fails, rather than skips, when either is missing.
@@ -74,3 +74,38 @@ smoke:
 .PHONY: flow-smoke
 flow-smoke:
 	@cd $(ROOT)/.. && $(PYTHON_BIN) -I verification/tools/run_flow_smoke.py
+
+# All wrapper simulations compile the same verified sources and memory model.
+CORE_TEST := $(ROOT)/tests/core
+SERV := $(ROOT)/sim_build/serv
+CORE_RTL = $(addprefix $(SERV)/,$(shell awk '/\.v$$/{print $$2}' $(ROOT)/../rtl/serv.sha256)) $(ROOT)/../rtl/tiny_mcu_core.v
+CORE_BENCH = $(CORE_RTL) $(CORE_TEST)/core_tb.sv
+ISA_BUILD := $(ROOT)/sim_build/core-isa
+
+.PHONY: core-pin core-smoke core-isa
+core-pin:
+	@$(ROOT)/../scripts/fetch-core-dep.sh serv >&2
+
+core-smoke: core-pin
+	$(CHECK_COCOTB)
+	$(CHECK_IVERILOG)
+	$(MAKE) -f $(ROOT)/cocotb.mk SIM=icarus \
+	    TESTDIR=$(CORE_TEST) TOPLEVEL=core_tb MODULE=test_core \
+	    VERILOG_SOURCES="$(CORE_BENCH)" SIM_BUILD=$(ROOT)/sim_build/core-smoke \
+	    COCOTB_PLUSARGS="+firmware=$(CORE_TEST)/program.hex +words=7"
+
+core-isa: core-pin
+	$(ROOT)/../scripts/fetch-core-dep.sh arch
+	mkdir -p $(ISA_BUILD)
+	verilator --binary --timing --timescale 1ns/1ps --top-module core_tb -GMEM_BYTES=2097152 \
+	    --Mdir $(ISA_BUILD)/obj $(CORE_BENCH)
+	$(PYTHON_BIN) -I $(CORE_TEST)/run_isa.py
+
+# klt emits a JSON envelope on stdout and puts each netlist in its own .klt
+# run directory. Keep the pin diagnostics on stderr for record capture.
+# Use a short temporary path for the Yosys/ABC subprocess in long worktrees.
+.PHONY: core-synth
+core-synth: core-pin
+	@cd $(ROOT)/.. && scripts/setup-env.sh --check-synth >&2 && \
+	    klt=$$(scripts/setup-env.sh --klt-bin) && mkdir -p .klt && \
+	    TMPDIR=.klt PDK_ROOT="$${PDK_ROOT:-$$HOME/.ciel}" $$klt synthesize --pdk sky130A --format json flow/core/synth.json
