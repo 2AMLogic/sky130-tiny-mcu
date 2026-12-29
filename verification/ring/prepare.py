@@ -25,9 +25,9 @@ RAMP_NS = 2
 RELEASE_NS = 64
 SETTLE_NS = 120
 STOP_NS = 360
-TIMEOUT_S = 3400
-# Fleet grid: at most this many transients share one job, and so one instance.
-UNITS_PER_JOB = 12
+TIMEOUT_S = 1150
+# The fleet bounds a job by the sum of its deck timeouts (1 h), so 3 decks fit.
+UNITS_PER_JOB = 3
 
 
 def pvt(view):
