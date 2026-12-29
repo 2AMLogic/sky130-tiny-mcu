@@ -51,7 +51,9 @@ def metrics(edges, lo, hi, vdd, even):
     window = [edge for edge in edges if SETTLE_NS <= edge[0] <= STOP_NS]
     result = dict(window_crossings=len(window), window_min_V=lo, window_max_V=hi)
     if even:
-        quiet = not window and (lo >= 0.9 * vdd or hi <= 0.1 * vdd)
+        low_rail = -0.1 * vdd <= lo <= hi <= 0.1 * vdd
+        high_rail = 0.9 * vdd <= lo <= hi <= 1.1 * vdd
+        quiet = not window and (low_rail or high_rail)
         return dict(result, status="quiet_control" if quiet else "control_failed")
 
     startup = next((rise[0] for rise, fall, following in zip(edges, edges[1:], edges[2:])

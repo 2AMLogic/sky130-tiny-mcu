@@ -73,6 +73,7 @@ class RingMeasurement(unittest.TestCase):
         self.assertEqual(measure.metrics([], 0, 0, 1.8, False)["status"], "startup_timeout")
         self.assertEqual(measure.metrics([], 0, 0, 1.8, True)["status"], "quiet_control")
         self.assertEqual(measure.metrics([], 0.9, 0.9, 1.8, True)["status"], "control_failed")
+        self.assertEqual(measure.metrics([], 3, 3, 1.8, True)["status"], "control_failed")
         self.assertEqual(measure.metrics(chatter, 0.89, 0.91, 1.8, True)["status"], "control_failed")
 
 

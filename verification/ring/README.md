@@ -28,7 +28,8 @@ python3 verification/ring/prepare.py "$work"
 On a fleet-enabled submitter, use the repository's pinned klt with its
 configured batch submit profile and provision script. Each request runs
 one transient on the fleet. The measured samples and executing PDK stamp
-come back with the unit report.
+come back with the unit report. On workers with a read-only uv tools
+directory, set `UV_TOOL_DIR="$work/uv-tools"` in the environment for `uvx`.
 
 ```sh
 read -r -a klt_cmd <<< "$(scripts/setup-env.sh --klt-bin)"  # Bash
@@ -96,8 +97,8 @@ both process variation and mismatch switches to zero.
 Three additional nominal loaded runs use the same ramp and measurement
 windows. A 511-inverter ring isolates the stage-count change. A 511-stage
 `nand2_1` ring uses A as the signal input with B tied to VDD, putting two
-NMOS devices in its discharge path. The 740-inverter even control must settle
-to a logic level with zero crossings in the observation window.
+NMOS devices in its discharge path. The 740-inverter even control must stay
+within 10% of one rail with zero crossings in the observation window.
 
 Cell areas come from the installed nominal TT Liberty file. The 739-stage
 inverter trial uses 2,773.9104 µm² in the ring and 3.7536 µm² in the buffer,
