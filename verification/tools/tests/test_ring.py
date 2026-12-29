@@ -94,5 +94,16 @@ class RingMeasurement(unittest.TestCase):
         self.assertEqual(measure.metrics(chatter, 0.89, 0.91, 1.8, True)["status"], "control_failed")
 
 
+class RingGridReport(unittest.TestCase):
+    def test_splits_units_reports_absent_cases_and_rejects_duplicates(self):
+        data = {"outdir": "out", "units": [{"id": "a"}]}
+        reports = measure.grid_reports(data, ["a", "b"])
+        self.assertEqual(reports["a"], {"units": [{"id": "a"}], "outdir": "out"})
+        self.assertNotIn("units", reports["b"])
+        data["units"] *= 2
+        with self.assertRaisesRegex(ValueError, "duplicate case"):
+            measure.grid_reports(data, ["a"])
+
+
 if __name__ == "__main__":
     unittest.main()

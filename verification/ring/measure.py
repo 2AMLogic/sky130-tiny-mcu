@@ -126,6 +126,19 @@ def measure(work, name, case, report, writer):
     return result
 
 
+def grid_reports(data, planned):
+    """Split the combined grid report into one single-unit report per case."""
+    reports = dict.fromkeys(planned, {"error": data.get("error")})
+    received = set()
+    for unit in data.get("units", []):
+        name = unit["id"]
+        if name in received:
+            raise ValueError(f"duplicate case {name}")
+        received.add(name)
+        reports[name] = {"units": [unit], "outdir": data["outdir"]}
+    return reports
+
+
 def summarize(work, debug_pair):
     nominal = case_id(NOMINAL, WIRE_FF, STAGES, INV)
     control = case_id(NOMINAL, WIRE_FF, STAGES + 1, INV)
@@ -135,15 +148,7 @@ def summarize(work, debug_pair):
         reports = {nominal: read_report(work / "nominal.json"),
                    control: read_report(work / "control.json")}
     else:
-        data = read_report(work / "grid.json")
-        reports = dict.fromkeys(planned, {"error": data.get("error")})
-        received = set()
-        for entry in data.get("requests", []):
-            name = Path(entry["request"]).parent.name
-            if name in received:
-                raise ValueError(f"duplicate case {name}")
-            received.add(name)
-            reports[name] = read_report(Path(entry["report"])) if entry["report"] else entry
+        reports = grid_reports(read_report(work / "grid.json"), planned)
     results = {}
     with (work / "edges.csv").open("w", newline="") as csvfile:
         writer = csv.writer(csvfile, lineterminator="\n")

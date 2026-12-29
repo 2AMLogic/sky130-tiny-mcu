@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the characterized circuits and portable, single-unit klt sim requests."""
+"""Prepare the characterized circuits and portable klt sim requests."""
 import argparse
 import json
 import os
@@ -26,6 +26,8 @@ RELEASE_NS = 64
 SETTLE_NS = 120
 STOP_NS = 360
 TIMEOUT_S = 3400
+# Fleet grid: at most this many transients share one job, and so one instance.
+UNITS_PER_JOB = 12
 
 
 def pvt(view):
@@ -93,6 +95,11 @@ def pinned_revision():
                      (ROOT / "scripts/setup-env.sh").read_text(), re.M)[1]
 
 
+def write_request(path, decks, **extra):
+    request = {"models": {"pdk": "sky130A"}, "decks": decks, **extra}
+    path.write_text(json.dumps(request, indent=2) + "\n")
+
+
 def prepare(work):
     pdk = Path(os.environ.get("PDK_ROOT", Path.home() / ".ciel")).resolve() / "sky130A"
     revision = pinned_revision()
@@ -109,22 +116,21 @@ def prepare(work):
         areas[cell] = float(re.search(r"\barea\s*:\s*([\d.]+)", body)[1])
     work.mkdir(parents=True, exist_ok=False)
     synthesize(work, pdk)
-    manifest = {}
+    manifest, decks = {}, []
     for view, wire, stages, gate in cases():
         name = case_id(view, wire, stages, gate)
         directory = work / name
         directory.mkdir()
         (directory / "ring.spice").write_text(deck(view, wire, stages, gate))
-        request = {
-            "models": {"pdk": "sky130A"},
-            "decks": [{"id": name, "deck": "ring.spice",
-                       "outputs": ["tap.dat", "pdk-sources.txt"], "timeout_s": TIMEOUT_S}],
-        }
-        (directory / "request.json").write_text(json.dumps(request, indent=2) + "\n")
+        unit = {"id": name, "deck": "ring.spice",
+                "outputs": ["tap.dat", "pdk-sources.txt"], "timeout_s": TIMEOUT_S}
+        write_request(directory / "request.json", [unit])
+        decks.append({**unit, "deck": f"{name}/ring.spice"})
         process, temp, vdd = pvt(view)
         manifest[name] = dict(view=view, section=process, temp_C=temp, vdd_V=vdd,
                               gate=gate, stages=stages, wire_fF=wire, output_fF=OUT_FF,
                               ring_area_um2=round(areas[gate] * stages, 4), tap_area_um2=areas[BUF])
+    write_request(work / "request.json", decks, batch={"max_units_per_job": UNITS_PER_JOB})
     (work / "cases.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return revision
 
