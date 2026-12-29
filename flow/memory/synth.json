@@ -1,0 +1,14 @@
+{
+  "schema": "klt.synthesize.request/1",
+  "engine": "yosys",
+  "sources": [
+    "../../verification/sim_build/serv/servile/servile_rf_mem_if.v",
+    "../../rtl/latch_ram.v",
+    "../../rtl/mcu_memory.v"
+  ],
+  "hdl_toplevel": "mcu_memory",
+  "pdk": {"cell_library": "sky130_fd_sc_hd", "corner": "tt_025C_1v80"},
+  "latch_map": {
+    "positive": {"cell": "sky130_fd_sc_hd__dlxtp_1", "enable": "GATE", "data": "D", "q": "Q"}
+  }
+}

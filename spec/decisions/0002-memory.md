@@ -73,6 +73,13 @@ enable buffering and verification of glitch-free latch writes are extra.
 | Byte-gated flops | 65,263 | 74,481 | 74.48% | −4,481 |
 | Latches | 50,528 | 59,746 | 59.75% | 10,254 |
 
+The [mapped memory record](../../verification/records/memory/20261229T014122Z-6a45e0c9f9ced5267bd1f0e54209bebb1e5a9e68/README.md)
+measures **49,598.82 µm²** for the latch RAM, including its read-hold and
+write-phase registers, alongside the **50,528 µm²** estimate above. Including
+the adapter, loader mux and address protection brings the mapped total to
+**51,579.47 µm²** with 32 registers or **51,574.46 µm²** with 36. Routed
+area and ten-corner latch timing remain open.
+
 The core column is the **mapped** pinned Servile top (`width 1`,
 `rf_width 8`, C and MDU off), not the 2.1 kGE figure from another process:
 Yosys 0.67+post (`b8e7da6f`) with `synth -flatten -noabc`, `dfflibmap` and

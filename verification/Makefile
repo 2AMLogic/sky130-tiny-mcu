@@ -3,6 +3,8 @@
 #   make -C verification smoke        harness smoke test on tests/smoke/ (a
 #                                     trivial counter DUT, not design RTL),
 #                                     recorded under records/smoke/
+#   make -C verification memory       RTL retention, memory bus and RF tests
+#   make -C verification memory-mapped  same checks plus sky130 mapping and record
 #   make -C verification periph       standalone timer/UART/GPIO tests on
 #                                     ../rtl/ (recorded by tools/run_periph.py)
 #   make -C verification flow-smoke   run the smoke DUT through the six
@@ -131,3 +133,9 @@ core-synth: core-pin
 	@cd $(ROOT)/.. && scripts/setup-env.sh --check-synth >&2 && \
 	    klt=$$(scripts/setup-env.sh --klt-bin) && mkdir -p .klt && \
 	    TMPDIR=.klt PDK_ROOT="$${PDK_ROOT:-$$HOME/.ciel}" $$klt synthesize --pdk sky130A --format json flow/core/synth.json
+
+.PHONY: memory memory-mapped
+memory memory-mapped: core-pin
+	$(CHECK_COCOTB)
+	$(CHECK_IVERILOG)
+	@cd $(ROOT)/.. && bash verification/tests/memory/run.sh $@

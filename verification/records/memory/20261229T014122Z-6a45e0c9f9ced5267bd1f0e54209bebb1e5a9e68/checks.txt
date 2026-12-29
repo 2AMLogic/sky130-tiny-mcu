@@ -1,0 +1,11 @@
+PASS rtl-retention
+PASS rtl-ports-csr0
+PASS rtl-ports-csr1
+consecutive CSR instructions: stores=85,90 fetch stalls=5 PASS
+PASS broken-enable rejected (exit 2, write 0x01, read 0x00: got 0xaa, expected 0x55)
+PASS csr=0: 1 array, 2048 dlxtp_1, 62 flip-flops; RAM 49598.819200 um2, wrapper total 51579.4688 um2
+PASS mapped-retention-csr0
+PASS mapped-ports-csr0
+PASS csr=1: 1 array, 2048 dlxtp_1, 62 flip-flops; RAM 49598.819200 um2, wrapper total 51574.464 um2
+PASS mapped-retention-csr1
+PASS mapped-ports-csr1

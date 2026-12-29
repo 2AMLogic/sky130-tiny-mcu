@@ -7,7 +7,7 @@ party can run.
 
 | Path | Holds |
 | --- | --- |
-| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `periph` for the peripheral RTL, `flow-smoke` for the implementation flow — see also the SERV wrapper targets below |
+| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `periph` for the peripheral RTL, `memory` for the shared memory, `flow-smoke` for the implementation flow — see also the SERV wrapper targets below |
 | `tests/smoke/` | the harness smoke test (`make smoke`): a trivial counter DUT and its cocotb module, self-contained, **not** design RTL |
 | `tests/periph/` | the standalone timer, UART and GPIO tests (`make periph`) on `../rtl/tiny_periph.v` |
 | `tools/run_periph.py` | runs `make periph` and the block area synthesis (`../flow/periph/`) and writes a `records/periph/` record; needs the flow pins |
@@ -54,8 +54,9 @@ scripts/tests/test-core-pin.sh
 Icarus compiles `tiny_mcu_core`. The seven-word program computes 42 in x31,
 stores it to RAM, loads it into x2, and writes it on the extension bus. The
 cocotb test checks the write address, byte enables and value within 1,000
-clocks. The second command changes a disposable checkout and checks the failure
-diagnostic. Both run in hosted CI.
+clocks. The second command checks that changes to either `serv_top.v` or the
+Servile memory adapter fail verification and name the changed file. Both run
+in hosted CI.
 
 For the full wrapper signature run on Linux x86-64, install Verilator with
 `--binary --timing` support, a C++ compiler and the
@@ -80,6 +81,27 @@ and synthesis pins and emit the klt JSON report. The
 [synthesis request](../flow/core/synth.json) maps only the wrapper hierarchy
 at the HD TT corner. The testbench, memories and peripheral logic are outside
 the measured boundary. Each run writes a fresh netlist under `flow/core/.klt/`.
+
+## Shared memory
+
+With the simulation environment active, run `make -C verification memory`.
+Both memory targets run `core-pin` to fetch and verify SERV before using its
+unmodified Servile adapter. Icarus exercises every physical byte, all Wishbone
+lane masks, protected addresses, the loader and RF arbitration in both
+register configurations. The same retention test must report the victim byte on a
+deliberately broken decoder. A CSR-on Servile program checks that consecutive
+CSR instructions can interrupt a fetch and still return both expected values.
+
+With the pinned sky130A PDK, Yosys and klt installed as described below, run
+`make -C verification memory-mapped`. It repeats the RTL checks, synthesizes
+both register configurations from [the memory request](../flow/memory/synth.json)
+and counts the storage cells in each emitted netlist. Icarus exercises the
+mapped wrapper and its actual array module using the PDK functional cell
+models at zero delay. The synthesis reports, test results and tool versions
+are recorded under [records/memory/](records/memory/) for committed inputs.
+Runs with local input changes keep their results in `sim_build/memory/`.
+Routed pulse width, setup and hold across the ten corners remain for physical
+verification.
 
 ## Cold start, implementation flow (`make flow-smoke`)
 
@@ -153,6 +175,8 @@ Specific to this block:
   the gates and the runner are this repo's own
 - the SERV wrapper program and RV32I/Zifencei signature runner under
   `tests/core/`
+- the shared firmware and RF latch-array bench (`memory`) and its local
+  sky130 gate-level simulation (`memory-mapped`)
 - `pdk_revision` in smoke provenance is the explicit note
   `"n/a, no PDK used (RTL simulation only)"`; the flow-smoke provenance
   probes the real open_pdks revision from the installed PDK (the flow pins
@@ -177,9 +201,10 @@ queue entries and pushes to `main`:
 | `make -C verification smoke` | the smoke test, on a clean checkout, writing a record |
 | `make -C verification periph` | the peripheral RTL tests (no record; area synthesis stays local) |
 | `make -C verification core-smoke`, `scripts/tests/test-core-pin.sh` | the checked SERV wrapper executes its program, and a changed source fails verification |
+| `make -C verification memory` | RTL retention, negative control, memory/RF transactions and the CSR fetch test |
 | `python3 -I verification/tools/lint_records.py` | the records tree (including the record the run just wrote) |
 | `python3 -I -m unittest discover -s verification/tools/tests -v` | every `test*.py` module under `tools/tests/`, discovered rather than listed, so a new module runs without a workflow edit -- today the linter against its good/bad fixtures, the flow-smoke gate grading against its passing/negative envelope fixtures, and the SERV privilege-probe tests (no PDK or EDA tools needed) |
-| `scripts/tests/test-setup-env.sh` | the two check modes of `setup-env.sh`, on a hermetic stub toolchain |
+| `scripts/tests/test-setup-env.sh` | the three check modes of `setup-env.sh`, on a hermetic stub toolchain |
 
 PDK-heavy legs (synthesis, P&R, DRC, LVS, ERC) stay out of hosted CI — the
 runner has no PDK, klt, Yosys or OpenROAD, and bare `setup-env.sh --check`

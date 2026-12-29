@@ -1,7 +1,8 @@
-# rtl
+# RTL
 
-Verilog sources: the SERV core wrapper and the peripheral blocks. The two are
-not yet connected.
+Verilog sources: the SERV core wrapper, the shared firmware and register
+memory, and the peripheral blocks. The peripherals are not yet connected to
+the core or memory.
 
 ## SERV core
 
@@ -10,8 +11,8 @@ not yet connected.
 ties the timer interrupt low and uses the upstream reset PC of zero. The
 instruction/data memory bus, extension bus and 8-bit RF port are exposed.
 Each 7-bit RF address selects one of the 128 GPR bytes. The simulation bench
-provides private RF storage with upstream `serv_rf_ram`. Connecting these
-ports to a shared 256 B memory through `servile_rf_mem_if` belongs to #89.
+provides private RF storage with upstream `serv_rf_ram`. The memory wrapper
+below connects the same ports to the shared latch array.
 [Core decision](../spec/decisions/0001-core.md)
 
 Run `make -C verification core-pin` to fetch and check
@@ -21,6 +22,34 @@ commit and clean status. [serv.sha256](serv.sha256) lists the Verilog files
 from the upstream SERV and Servile core filesets and the upstream licence.
 A changed checkout fails in place and reports the affected paths.
 [Verification commands](../verification/README.md#serv-wrapper)
+
+## Shared firmware and register memory
+
+`mcu_memory` connects Servile's memory Wishbone port and 8-bit RF port to
+one 256 × 8 latch array. Set `RF_REGS=32` for the ratified core or `36` for
+the CSR evaluation. Both memory targets use `core-pin` to verify the upstream
+`servile/servile_rf_mem_if.v` adapter.
+
+The CPU and loader share the 112-byte firmware window at `0x00–0x6F`.
+The wrapper checks the full CPU byte address before passing word address
+bits to the adapter. Addresses outside the window on this port acknowledge
+with zero and discard writes. Servile has a separate extension bus for
+peripherals. RF byte index zero maps to physical byte `0xFF`, and subsequent
+indices count down. The adapter masks x0 reads.
+
+While `i_rst` holds the core in reset, the loader supplies `i_boot_addr`,
+`i_boot_data` and `i_boot_we` before each rising edge. Reset release returns
+the port to Servile. Firmware initializes the registers it uses.
+
+`latch_ram` captures a write request on the rising edge. Its address decoder
+settles during the high phase. Each row qualifies its select locally with
+the low clock phase, and its eight latches share that gate. A falling-edge
+register drives write data through the low phase and the following gate
+closure. The next rising edge can read the written byte. An enabled read
+updates the output register. Idle cycles and writes hold its value.
+
+See [decision 0002](../spec/decisions/0002-memory.md) and the
+[memory verification commands](../verification/README.md#shared-memory).
 
 ### Upstream notices
 
