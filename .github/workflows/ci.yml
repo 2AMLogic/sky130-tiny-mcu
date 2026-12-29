@@ -74,6 +74,10 @@ jobs:
         run: |
           . .venv/bin/activate
           make -C verification smoke
+      - name: Peripheral RTL tests (issue #90)
+        run: |
+          . .venv/bin/activate
+          make -C verification periph
       - name: Pinned SERV wrapper and changed-source check
         run: |
           . .venv/bin/activate
