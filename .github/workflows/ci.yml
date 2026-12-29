@@ -1,6 +1,6 @@
 name: CI
 
-# Runs the harness, SERV wrapper, shared memory tests and records linter
+# Runs the harness, RTL simulation benches and records linter
 # on every pull request, merge-group entry and push to main.
 # - No path filters; a started main run is never cancelled.
 # - Each merge-queue entry gets its own concurrency group keyed on its head
@@ -74,6 +74,10 @@ jobs:
         run: |
           . .venv/bin/activate
           make -C verification smoke
+      - name: Reset and boot-loader bench
+        run: |
+          . .venv/bin/activate
+          make -C verification boot
       - name: Peripheral RTL tests (issue #90)
         run: |
           . .venv/bin/activate

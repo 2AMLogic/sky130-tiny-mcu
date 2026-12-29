@@ -1,0 +1,9 @@
+strap-one-edge-early: caught by test_spi_ready_from_unknown_state
+busy-ignored: caught by test_spi_busy_flash
+no-guard-before-handoff: caught by test_handoff_against_worst_case_gpio
+arms-after-15-samples: caught by test_uart_idle_qualification
+framing-error-keeps-address: caught by test_uart_framing_error
+stop-bit-unchecked: caught by test_uart_framing_error
+cs-released-in-reset: caught by test_spi_ready_from_unknown_state
+async-assert-lost: caught by test_spi_ready_from_unknown_state
+8/8 mutants caught

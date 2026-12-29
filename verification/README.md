@@ -7,8 +7,10 @@ party can run.
 
 | Path | Holds |
 | --- | --- |
-| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `periph` for the peripheral RTL, `memory` for the shared memory, `flow-smoke` for the implementation flow — see also the SERV wrapper targets below |
+| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `boot` for the boot block, `periph` for peripheral RTL, `memory` for shared memory, `flow-smoke` for the implementation flow — see also the SERV wrapper targets below |
 | `tests/smoke/` | the harness smoke test (`make smoke`): a trivial counter DUT and its cocotb module, self-contained, **not** design RTL |
+| `tests/boot/` | the reset and boot-loader bench (`make boot`) for `../rtl/boot/`: behavioral clock, SPI flash and UART host, RAM write-port monitor |
+| `tools/record_boot.py`, `tools/mutate_boot.py`, `tools/check_results.py` | record the boot bench with the boot synthesis; show the bench fails on broken RTL; turn a cocotb results file into an exit status |
 | `tests/periph/` | the standalone timer, UART and GPIO tests (`make periph`) on `../rtl/tiny_periph.v` |
 | `tools/run_periph.py` | runs `make periph` and the block area synthesis (`../flow/periph/`) and writes a `records/periph/` record; needs the flow pins |
 | `tools/lint_records.py` | linter for `records/` (stdlib only) |
@@ -199,6 +201,7 @@ queue entries and pushes to `main`:
 | `scripts/setup-env.sh --check` | the whole environment verified against both pins before anything runs; fails, never skips, on a mismatch |
 | without cocotb, `make smoke` must fail | the fail-not-skip guard, exercised against the runner's bare `python3` |
 | `make -C verification smoke` | the smoke test, on a clean checkout, writing a record |
+| `make -C verification boot` | the reset and boot-loader bench (simulation only, no record) |
 | `make -C verification periph` | the peripheral RTL tests (no record; area synthesis stays local) |
 | `make -C verification core-smoke`, `scripts/tests/test-core-pin.sh` | the checked SERV wrapper executes its program, and a changed source fails verification |
 | `make -C verification memory` | RTL retention, negative control, memory/RF transactions and the CSR fetch test |

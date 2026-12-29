@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "engine": "yosys",
+  "engine_version": "0.67+post",
+  "hdl_toplevel": "boot_pin_mux",
+  "parameters": {},
+  "defines": {},
+  "run_id": "boot_pin_mux",
+  "status": "ok",
+  "instance_count": 15,
+  "area_um2": 85.0816,
+  "sequential_area_um2": 0.0,
+  "instance_counts_by_type": {
+    "sky130_fd_sc_hd__a31oi_1": 1,
+    "sky130_fd_sc_hd__and2_1": 1,
+    "sky130_fd_sc_hd__clkbuf_1": 1,
+    "sky130_fd_sc_hd__mux2_2": 1,
+    "sky130_fd_sc_hd__mux2i_1": 1,
+    "sky130_fd_sc_hd__nand2_1": 4,
+    "sky130_fd_sc_hd__nand2b_1": 3,
+    "sky130_fd_sc_hd__nor2_1": 1,
+    "sky130_fd_sc_hd__o21ai_0": 2
+  },
+  "macros": [],
+  "macro_instance_counts_by_type": {},
+  "macro_instance_count": 0,
+  "cells_without_area": [],
+  "leakage_power_nw": 0.034423155,
+  "leakage_by_type_nw": {
+    "sky130_fd_sc_hd__a31oi_1": 0.001483519,
+    "sky130_fd_sc_hd__and2_1": 0.002665008,
+    "sky130_fd_sc_hd__clkbuf_1": 0.001181018,
+    "sky130_fd_sc_hd__mux2_2": 0.003919761,
+    "sky130_fd_sc_hd__mux2i_1": 0.005890537,
+    "sky130_fd_sc_hd__nand2_1": 0.00211796,
+    "sky130_fd_sc_hd__nand2b_1": 0.002254918,
+    "sky130_fd_sc_hd__nor2_1": 0.0019697,
+    "sky130_fd_sc_hd__o21ai_0": 0.001038509
+  },
+  "timing": {
+    "source": "abc_stime",
+    "wire_load": null,
+    "critical_path_ps": 569.37,
+    "delay_target_ps": 62500,
+    "regions": [
+      {
+        "module": "boot_pin_mux",
+        "critical_path_ps": 569.37
+      }
+    ]
+  },
+  "clock_targets": {
+    "clocks": [],
+    "delay_target_ps": 62500,
+    "delay_target_basis": "clock_period_ns",
+    "per_clock_enforced": false
+  },
+  "sta": null,
+  "sta_unavailable_reason": "the optional klt_statime_native extension is not installed (it is not shipped with the published klayout-tools package), so no gate-level static timing analysis was attempted -- from a repo checkout, run `uv sync --group statime` (or `maturin develop --release` inside native/statime/) and re-run to populate `sta`; from an installed package, `klt sta` with a `verilog` request gives a netlist-level timing estimate (needs OpenSTA)",
+  "structural": {
+    "latches": 0,
+    "expected_latches": 0,
+    "unexpected_latches": 0,
+    "comb_loops": 0,
+    "multi_driven": 0,
+    "has_critical": false
+  },
+  "cell_exclusions": {
+    "mode": "additive",
+    "requested": [],
+    "library_defaults": [
+      "sky130_fd_sc_hd__lpflow_*",
+      "sky130_fd_sc_hd__probe*"
+    ],
+    "effective": [
+      "sky130_fd_sc_hd__lpflow_*",
+      "sky130_fd_sc_hd__probe*"
+    ],
+    "validated": null,
+    "engine_supports_dont_use": true
+  },
+  "abc_constr": {
+    "source": "builtin",
+    "driving_cell": "sky130_fd_sc_hd__buf_1",
+    "load_ff": 5.0
+  },
+  "warnings": {
+    "total": 0,
+    "by_category": {},
+    "representatives": []
+  },
+  "memory_mapping": {
+    "status": "none_detected",
+    "reason": null,
+    "modules": [],
+    "script_path": {
+      "path": "flow/build/boot/boot_pin_mux/boot_pin_mux_memory_evidence.ys",
+      "scope": "repo"
+    }
+  },
+  "blackbox_modules": [],
+  "netlist_path": {
+    "path": "flow/build/boot/boot_pin_mux/boot_pin_mux_synth.v",
+    "scope": "repo"
+  },
+  "netlist_sha256": "613b8048973e024d538ebc7c9e10e882f6c877657e95373eb4a2d80159be09be",
+  "script_path": {
+    "path": "flow/build/boot/boot_pin_mux/synth_boot_pin_mux.ys",
+    "scope": "repo"
+  },
+  "run_script_path": {
+    "path": "flow/build/boot/boot_pin_mux/synth_boot_pin_mux.run.ys",
+    "scope": "repo"
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klt_git_commit": "046ba74652fc096bd97071fc3237f7159dd40183",
+    "klt_reinstall_spec": "klayout-tools==0.9.2",
+    "klayout_version": "0.30.12",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": {
+      "name": "sky130_fd_sc_hd__tt_025C_1v80",
+      "content_hash": "sha256:8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:ee28ee8486246fe5a22ded7bfe182efac0174e226748320f14c71f615f502477",
+      "role": "source"
+    },
+    "parameters": {},
+    "defines": {}
+  },
+  "equivalence": null,
+  "restructuring": null,
+  "arithmetic": null,
+  "baseline": null
+}
