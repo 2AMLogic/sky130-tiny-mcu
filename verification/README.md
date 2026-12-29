@@ -119,6 +119,9 @@ Specific to this block:
 - the CI job (`smoke`) adds a fail-not-skip negative step: the harness must
   fail when cocotb is missing
 
+The standalone [boot-clock bench](ring/README.md) checks the synthesized
+feedback loop and characterizes the buffered output with ngspice.
+
 ## What CI runs
 
 `.github/workflows/ci.yml`, one `smoke` job on pull requests, merge-group

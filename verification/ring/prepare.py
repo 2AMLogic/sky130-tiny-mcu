@@ -88,10 +88,14 @@ def deck(view, wire, stages, gate):
     return "\n".join(lines) + "\n"
 
 
+def pinned_revision():
+    return re.search(r'^PIN_OPEN_PDKS_REV="([0-9a-f]+)"$',
+                     (ROOT / "scripts/setup-env.sh").read_text(), re.M)[1]
+
+
 def prepare(work):
     pdk = Path(os.environ.get("PDK_ROOT", Path.home() / ".ciel")).resolve() / "sky130A"
-    revision = re.search(r'^PIN_OPEN_PDKS_REV="([0-9a-f]+)"',
-                         (ROOT / "scripts/setup-env.sh").read_text(), re.M)[1]
+    revision = pinned_revision()
     if f"open_pdks {revision}" not in (pdk / "SOURCES").read_text().splitlines():
         raise ValueError(f"{pdk} must be the pinned open_pdks {revision}")
     libdir = pdk / f"libs.ref/{HD}/lib"
