@@ -77,6 +77,12 @@ def metrics(edges, lo, hi, vdd, even):
             result[quantity + "_min_ns"] = min(values)
             result[quantity + "_max_ns"] = max(values)
             settled &= max(values) <= 1.02 * min(values)
+    if settled:
+        # A pulse cut off by a window boundary may be short, but a longer one
+        # than a settled pulse means the clock stopped or restarted.
+        first, last = window[0], window[-1]
+        settled = (first[0] - SETTLE_NS <= 1.02 * min(high if first[1] == "fall" else low)
+                   and STOP_NS - last[0] <= 1.02 * min(high if last[1] == "rise" else low))
     if startup is None or startup > SETTLE_NS:
         status = "startup_timeout"
     else:

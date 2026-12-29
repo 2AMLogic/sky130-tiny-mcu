@@ -127,7 +127,10 @@ interpolates successive crossings at half the final supply. It records
 the shortest and longest complete rise-to-rise periods, high pulses and
 low pulses contained in the window. A settled clock has at least two
 complete periods, reaches 90%/10% in every complete pulse and has at most
-2% spread (max/min ≤ 1.02) in each of those three durations. The transient
+2% spread (max/min ≤ 1.02) in each of those three durations. The partial
+high or low pulse at each window boundary may be short, but no longer than
+1.02 times the shortest complete pulse of the same level, so a clock that
+stops or restarts inside the window does not settle. The transient
 uses a maximum time step of 10 ps. Each simulation has a 3,400 s wall timeout.
 
 `edges.csv` gives the crossing directions, times and preceding lobe extrema.

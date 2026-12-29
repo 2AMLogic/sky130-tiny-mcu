@@ -66,6 +66,23 @@ class RingMeasurement(unittest.TestCase):
         edges[-1] = (357, "fall", 1.8)
         self.assertEqual(measure.metrics(edges, 0, 1.8, 1.8, even=False)["status"], "unsettled")
 
+    def test_stopped_or_late_clock_cannot_settle(self):
+        def clock(start, stop):
+            return [edge for t in range(start, stop, 20)
+                    for edge in ((t, "rise", 0), (t + 10, "fall", 1.8))]
+
+        def status(edges):
+            return measure.metrics(edges, 0, 1.8, 1.8, even=False)["status"]
+
+        # Normal partial pulses at both boundaries.
+        self.assertEqual(status(clock(70, 360)), "settled")
+        # Stops low, then stops high.
+        self.assertEqual(status(clock(70, 200)), "unsettled")
+        self.assertEqual(status(clock(70, 200)[:-1]), "unsettled")
+        # Qualifies at startup, goes quiet, restarts late from low or high.
+        self.assertEqual(status(clock(70, 110) + clock(270, 360)), "unsettled")
+        self.assertEqual(status(clock(70, 110)[:-1] + clock(270, 360)[1:]), "unsettled")
+
     def test_no_edges_or_half_rail_chatter_cannot_qualify_a_clock(self):
         chatter = [(t, "rise" if i % 2 == 0 else "fall", 0.89 if i % 2 == 0 else 0.91)
                    for i, t in enumerate(range(70, 350, 5))]
