@@ -2,7 +2,8 @@
 # Run from the repository root via verification/Makefile.
 set -euo pipefail
 sha=$(git rev-parse HEAD)
-inputs=(rtl/{mcu_memory,latch_ram}.v flow/memory/synth.json scripts/setup-env.sh
+inputs=(rtl/{mcu_memory,latch_ram}.v rtl/serv.sha256 flow/memory/synth.json
+        scripts/{setup-env,fetch-core-dep}.sh
         verification/{Makefile,cocotb.mk,tests/memory})
 initial_changes=$(git status --porcelain -- "${inputs[@]}")
 scripts/setup-env.sh --check
@@ -15,21 +16,8 @@ esac
 testdir="$PWD/verification/tests/memory"
 build="$PWD/verification/sim_build/memory"
 serv="$PWD/verification/sim_build/serv"
-pin=f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8
+pin=$(git -C "$serv" rev-parse HEAD)
 mkdir -p "$build"
-# Publish a complete checkout, so a concurrent run or interrupted fetch can retry.
-if [[ ! -e "$serv" ]]; then
-    checkout=$(mktemp -d "$build/checkout.XXXXXX")
-    trap 'rm -rf -- "$checkout"' EXIT
-    git init -q "$checkout"
-    git -C "$checkout" fetch -q --depth=1 https://github.com/olofk/serv.git "$pin"
-    git -C "$checkout" checkout -q --detach "$pin"
-    mv -T "$checkout" "$serv" || test -d "$serv/.git"
-fi
-if [[ ! -d "$serv/.git" || "$(git -C "$serv" rev-parse HEAD)" != "$pin" || -n "$(git -C "$serv" status --porcelain)" ]]; then
-    echo "Expected clean SERV at $pin in $serv" >&2
-    exit 1
-fi
 # Each run gets fresh simulator binaries, XML and synthesis outputs. The
 # immutable upstream checkout is shared between runs.
 run=$(mktemp -d "$build/run.XXXXXX")

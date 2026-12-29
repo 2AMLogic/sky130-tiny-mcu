@@ -1,7 +1,7 @@
 name: CI
 
-# Runs the verification smoke harness and the records linter on every pull
-# request, merge-group entry and push to main.
+# Runs the harness, SERV wrapper, shared memory tests and records linter
+# on every pull request, merge-group entry and push to main.
 # - No path filters; a started main run is never cancelled.
 # - Each merge-queue entry gets its own concurrency group keyed on its head
 #   SHA, so a queued entry is never superseded while pending.
@@ -10,8 +10,7 @@ name: CI
 #   pin), cocotb installed at the version pinned in the same file (the one
 #   pin source); the job verifies the environment against both pins before
 #   anything runs.
-# - PDK, synthesis and place-and-route legs do not exist yet; when added they
-#   stay local and recorded under verification/records/.
+# - PDK and implementation-flow runs stay local, recorded under verification/records/.
 on:
   pull_request:
   merge_group:
@@ -75,6 +74,11 @@ jobs:
         run: |
           . .venv/bin/activate
           make -C verification smoke
+      - name: Pinned SERV wrapper and changed-source check
+        run: |
+          . .venv/bin/activate
+          make -C verification core-smoke
+          scripts/tests/test-core-pin.sh
       - name: Shared latch memory RTL
         run: |
           . .venv/bin/activate
@@ -85,8 +89,7 @@ jobs:
           python3 -I -m unittest discover -s verification/tools/tests -v
       - name: setup-env check-mode fixture test (issue #21)
         # Hermetic: every tool is a stub, so this runs on the bare runner and
-        # pins both --check (simulation pins only, the shape this job needs)
-        # and --check-flow (fail, never skip, on a flow-pin problem).
+        # exercises --check, --check-synth and --check-flow.
         run: |
           scripts/tests/test-setup-env.sh
       - name: WORK_PLAN stamp guard and its fixture test (issue #11)

@@ -1,12 +1,30 @@
 # RTL
 
+## SERV core
+
+`tiny_mcu_core` wraps unmodified upstream `servile`, which instantiates
+`serv_top`. The wrapper fixes a one-bit datapath, disables CSRs, C and MDU,
+ties the timer interrupt low and uses the upstream reset PC of zero. The
+instruction/data memory bus, extension bus and 8-bit RF port are exposed.
+Each 7-bit RF address selects one of the 128 GPR bytes. The simulation bench
+provides private RF storage with upstream `serv_rf_ram`. The memory wrapper
+below connects the same ports to the shared latch array.
+[Core decision](../spec/decisions/0001-core.md)
+
+Run `make -C verification core-pin` to fetch and check
+`olofk/serv@f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8` in the ignored
+`verification/sim_build/serv/` directory. Each build verifies the checkout's
+commit and clean status. [serv.sha256](serv.sha256) lists the Verilog files
+from the upstream SERV and Servile core filesets and the upstream licence.
+A changed checkout fails in place and reports the affected paths.
+[Verification commands](../verification/README.md#serv-wrapper)
+
 ## Shared firmware and register memory
 
 `mcu_memory` connects Servile's memory Wishbone port and 8-bit RF port to
 one 256 × 8 latch array. Set `RF_REGS=32` for the ratified core or `36` for
-the CSR evaluation. The wrapper uses upstream `servile/servile_rf_mem_if.v`
-at SERV commit `f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8`. The memory test
-runner fetches and checks that revision.
+the CSR evaluation. Both memory targets use `core-pin` to verify the upstream
+`servile/servile_rf_mem_if.v` adapter.
 
 The CPU and loader share the 112-byte firmware window at `0x00–0x6F`.
 The wrapper checks the full CPU byte address before passing word address
@@ -28,3 +46,10 @@ updates the output register. Idle cycles and writes hold its value.
 
 See [decision 0002](../spec/decisions/0002-memory.md) and the
 [memory verification commands](../verification/README.md#shared-memory).
+
+## Upstream notices
+
+The checkout preserves the ISC licence in `LICENSE` (Copyright 2019, Olof
+Kindgren) and all source headers. Servile and its adapter carry Apache-2.0
+SPDX notices. See the individual files at the pinned revision.
+[Upstream licence](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/LICENSE)
