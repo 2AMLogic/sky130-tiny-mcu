@@ -7,8 +7,10 @@ import json
 import math
 from pathlib import Path
 
-from prepare import (INV, NOMINAL, RELEASE_NS, SETTLE_NS, STAGES, STOP_NS,
+from prepare import (INV, NOMINAL, RELEASE_NS, ROOT, SETTLE_NS, STAGES, STOP_NS,
                      WIRE_FF, case_id, cases, pinned_revision)
+
+OUTPUTS = ("tap.dat", "pdk-sources.txt")
 
 
 def crossings(path, vdd):
@@ -96,13 +98,75 @@ def read_json(path):
 
 def read_report(path):
     try:
-        return read_json(path)
+        report = read_json(path)
+        if not isinstance(report, dict):
+            raise ValueError(f"{path}: expected a JSON object")
+        return report
     except (OSError, ValueError) as exc:
         return {"error": str(exc)}
 
 
+def artifact_dirs(report):
+    """Where one klt report's unit files may be, most specific first."""
+    outdir = report.get("outdir")
+    if isinstance(outdir, dict):
+        outdir = ROOT / outdir["path"] if outdir.get("path") else None
+    fallback = report["fallback_dir"]
+    return [Path(outdir), fallback] if outdir else [fallback]
+
+
+def completion_digests(directory, unit):
+    """Read an older worker's digests after matching its execution metadata."""
+    record = read_json(directory / "unit.json")
+    completed = record["result"]
+    identity = ("id", "status", "deck_sha256", "engine_version", "exit_code", "duration_s")
+    if (record["record_version"] != 1 or completed["duration_s"] is None
+            or any(completed[field] != unit[field] for field in identity)):
+        raise ValueError("completion record does not match the selected attempt")
+    return record["output_sha256"]
+
+
+def attempt_directory(unit, report):
+    """The directory holding the files this attempt's unit entry describes."""
+    dirs = artifact_dirs(report)
+    name = unit["id"]
+    if "output_sha256" not in unit:  # Older reports may have only the artifact path.
+        return dirs[0] / name
+    digests = unit["output_sha256"]
+    if not isinstance(digests, dict):
+        raise ValueError("expected an output digest map")
+    unknown = any(digests.get(output) is None for output in OUTPUTS)
+    # A retry may reuse the grid's output directory when its report identifies
+    # the bytes directly. A worker record found there could be from another run.
+    if not unknown and "shared_dir" in report:
+        dirs.append(report["shared_dir"])
+    errors = []
+    for base in dict.fromkeys(dirs):
+        directory = base / name
+        try:
+            expected = completion_digests(directory, unit) if unknown else digests
+            for output in OUTPUTS:
+                digest = expected[output]
+                if (digests.get(output) not in (None, digest)
+                        or hashlib.sha256((directory / output).read_bytes()).hexdigest() != digest):
+                    raise ValueError(f"{output}: output digest mismatch")
+            return directory
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            errors.append(f"{directory}: {exc}")
+    raise ValueError("could not verify attempt artifacts: " + "; ".join(errors))
+
+
+def single_unit(report):
+    units = report.get("units")
+    if isinstance(units, list) and len(units) == 1 and isinstance(units[0], dict):
+        return units[0]
+    return {}
+
+
 def measure(work, name, case, report, writer):
-    unit, = report["units"]
+    unit = single_unit(report)
+    if not unit:
+        raise ValueError("expected exactly one simulation unit")
     expected = hashlib.sha256((work / name / "ring.spice").read_bytes()).hexdigest()
     if unit["id"] != name:
         raise ValueError("wrong simulation unit")
@@ -111,7 +175,7 @@ def measure(work, name, case, report, writer):
         return dict(result, status=unit["status"], diagnostics=unit["diagnostics"])
     if expected != unit["deck_sha256"] or unit["missing_outputs"]:
         raise ValueError("deck identity mismatch or missing outputs")
-    directory = Path(report["outdir"]) / name
+    directory = attempt_directory(unit, report)
     stamp = (directory / "pdk-sources.txt").read_text().splitlines()
     # Read the executing host's stamp, including for a batch simulation.
     revision, = [line.split()[1] for line in stamp if line.startswith("open_pdks ")]
@@ -126,6 +190,50 @@ def measure(work, name, case, report, writer):
     return result
 
 
+def grid_reports(work, data, planned, reruns=()):
+    """Split the grid results into one single-unit report per case.
+
+    `data` is either the combined deck-list report or a `--batch-set` manifest
+    of per-case reports. `reruns` holds (path, report) pairs. A rerun replaces
+    a case only when the grid run did not pass it; a rerun without a unit
+    reports its error against the case named by its file.
+    """
+    grid = {}
+
+    def add(name, report, fallback_dir):
+        if name in grid:
+            raise ValueError(f"duplicate case {name}")
+        grid[name] = {**report, "fallback_dir": fallback_dir}
+
+    if "requests" in data:
+        for entry in data["requests"]:
+            name = Path(entry["request"]).parent.name
+            if entry.get("report"):
+                path = Path(entry["report"])
+                add(name, read_report(path), path.parent)
+            else:
+                add(name, entry, work / "output")
+    else:
+        for unit in data.get("units", []):
+            add(unit["id"], {**data, "units": [unit]}, work / "output")
+    reports = {**dict.fromkeys(planned, {"error": data.get("error")}), **grid}
+    for path, rerun in reruns:
+        unit_id = single_unit(rerun).get("id")
+        name = unit_id or path.stem.removeprefix("rerun-")
+        original = single_unit(grid.get(name, {}))
+        if original.get("id") == name and original.get("status") == "pass":
+            continue
+        if unit_id:
+            reports[name] = {**rerun, "fallback_dir": work / path.stem,
+                             "shared_dir": work / "output"}
+        else:
+            if name not in planned:
+                raise ValueError(f"{path.name} has no unit and names no case")
+            reports[name] = {"error": {"rerun": path.name,
+                                       "error": rerun.get("error") or "no unit report"}}
+    return reports
+
+
 def summarize(work, debug_pair):
     nominal = case_id(NOMINAL, WIRE_FF, STAGES, INV)
     control = case_id(NOMINAL, WIRE_FF, STAGES + 1, INV)
@@ -134,16 +242,11 @@ def summarize(work, debug_pair):
     if debug_pair:
         reports = {nominal: read_report(work / "nominal.json"),
                    control: read_report(work / "control.json")}
+        for report in reports.values():
+            report["fallback_dir"] = work / "output"
     else:
-        data = read_report(work / "grid.json")
-        reports = dict.fromkeys(planned, {"error": data.get("error")})
-        received = set()
-        for entry in data.get("requests", []):
-            name = Path(entry["request"]).parent.name
-            if name in received:
-                raise ValueError(f"duplicate case {name}")
-            received.add(name)
-            reports[name] = read_report(Path(entry["report"])) if entry["report"] else entry
+        reruns = [(path, read_report(path)) for path in sorted(work.glob("rerun-*.json"))]
+        reports = grid_reports(work, read_report(work / "grid.json"), planned, reruns)
     results = {}
     with (work / "edges.csv").open("w", newline="") as csvfile:
         writer = csv.writer(csvfile, lineterminator="\n")
@@ -154,7 +257,7 @@ def summarize(work, debug_pair):
             if "units" in report:
                 try:
                     value = measure(work, name, case, report, writer)
-                except (OSError, KeyError, ValueError) as exc:
+                except (OSError, KeyError, TypeError, ValueError) as exc:
                     value = dict(status="invalid_evidence", reason=str(exc))
             else:
                 value = dict(status="not_run", reason=report.get("error") or "no unit report")
