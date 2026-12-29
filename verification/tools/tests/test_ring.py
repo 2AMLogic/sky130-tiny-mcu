@@ -1,4 +1,6 @@
 """Topology and waveform regressions for the standalone physical ring bench."""
+import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -97,19 +99,111 @@ class RingMeasurement(unittest.TestCase):
 class RingGridReport(unittest.TestCase):
     def test_splits_units_reports_absent_cases_and_rejects_duplicates(self):
         data = {"units": [{"id": "a", "status": "pass"}]}
-        reports = measure.grid_reports(data, ["a", "b"])
-        self.assertEqual(reports["a"], {"units": data["units"]})
+        reports = measure.grid_reports(Path("w"), data, ["a", "b"])
+        self.assertEqual(reports["a"]["units"], data["units"])
         self.assertNotIn("units", reports["b"])
         data["units"] *= 2
         with self.assertRaisesRegex(ValueError, "duplicate case"):
-            measure.grid_reports(data, ["a"])
+            measure.grid_reports(Path("w"), data, ["a"])
 
     def test_rerun_replaces_only_a_case_that_did_not_pass(self):
         data = {"units": [{"id": "a", "status": "error"}]}
         rerun = {"units": [{"id": "a", "status": "pass"}]}
-        self.assertEqual(measure.grid_reports(data, ["a"], [rerun])["a"], rerun)
+        reruns = [(Path("w/rerun-a.json"), rerun)]
+        report = measure.grid_reports(Path("w"), data, ["a"], reruns)["a"]
+        self.assertEqual(report["units"], rerun["units"])
         with self.assertRaisesRegex(ValueError, "rerun of a passing case"):
-            measure.grid_reports(rerun, ["a"], [rerun])
+            measure.grid_reports(Path("w"), rerun, ["a"], reruns)
+
+
+class RingSummary(unittest.TestCase):
+    """Reduce real files for a two-case grid: one odd ring and its control."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        cases = [("tt_025C_1v80", 0.424, 739, check_netlist.INV),
+                 ("tt_025C_1v80", 0.424, 740, check_netlist.INV)]
+        self.odd, self.even = (measure.case_id(*case) for case in cases)
+        for patcher in (patch.object(measure, "cases", lambda: cases),
+                        patch.object(measure, "STOP_NS", 0.02),
+                        patch.object(measure, "SETTLE_NS", 0.0),
+                        patch("builtins.print")):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        manifest = {}
+        for name, case in zip((self.odd, self.even), cases):
+            (self.work / name).mkdir()
+            (self.work / name / "ring.spice").write_text(name)
+            manifest[name] = dict(view=case[0], stages=case[2], vdd_V=1.8,
+                                  ring_area_um2=1.0, tap_area_um2=1.0)
+        self.write("cases.json", manifest)
+
+    def write(self, name, data):
+        (self.work / name).write_text(json.dumps(data))
+
+    def unit(self, name, directory, level):
+        """Write one attempt's artifacts and return its report entry."""
+        files = {"tap.dat": f"0 {level}\n1e-11 {level}\n2e-11 {level}\n",
+                 "pdk-sources.txt": f"open_pdks {measure.pinned_revision()}\n"}
+        (self.work / directory / name).mkdir(parents=True, exist_ok=True)
+        for output, text in files.items():
+            (self.work / directory / name / output).write_text(text)
+        return dict(id=name, status="pass", engine_version="47", missing_outputs=[],
+                    deck_sha256=hashlib.sha256(name.encode()).hexdigest(),
+                    output_sha256={output: hashlib.sha256(text.encode()).hexdigest()
+                                   for output, text in files.items()})
+
+    def statuses(self):
+        self.assertFalse(measure.summarize(self.work, False))
+        results = json.loads((self.work / "results.json").read_text())
+        return {name: result["status"] for name, result in results.items()}
+
+    def failed_grid(self):
+        odd = self.unit(self.odd, "output", 0)
+        stale = self.unit(self.even, "output", 0)  # A quiet, older trace.
+        self.write("grid.json", {"units": [odd, {**stale, "status": "error",
+                                                 "diagnostics": []}],
+                                 "outdir": {"path": None, "scope": "external"}})
+
+    def test_rerun_is_graded_from_its_own_waveform(self):
+        for directory, outdir in (
+                (f"rerun-{self.even}", {"path": None, "scope": "external"}),
+                ("elsewhere", str(self.work / "elsewhere"))):
+            self.failed_grid()
+            unit = self.unit(self.even, directory, 0.9)
+            self.write(f"rerun-{self.even}.json", {"units": [unit], "outdir": outdir})
+            self.assertEqual(self.statuses()[self.even], "control_failed")
+
+    def test_rerun_whose_files_are_elsewhere_is_invalid_evidence(self):
+        self.failed_grid()
+        unit = self.unit(self.even, "unnamed", 0.9)
+        self.write(f"rerun-{self.even}.json", {"units": [unit]})
+        self.assertEqual(self.statuses()[self.even], "invalid_evidence")
+
+    def test_reads_batch_set_manifest(self):
+        entries = []
+        for name in (self.odd, self.even):
+            unit = self.unit(name, f"set/{name}", 0)
+            del unit["output_sha256"]  # As written by an older klt.
+            report = self.work / "set" / name / "report.json"
+            report.write_text(json.dumps({"units": [unit]}))
+            entries.append({"request": f"{self.work}/{name}/request.json",
+                            "report": str(report)})
+        self.write("grid.json", {"requests": entries})
+        self.assertEqual(self.statuses()[self.even], "quiet_control")
+
+    def test_failed_rerun_is_reported_against_its_case_only(self):
+        self.failed_grid()
+        path = self.work / f"rerun-{self.even}.json"
+        for text in (json.dumps({"error": {"message": "submit refused"}}), "", '{"units": []}'):
+            path.write_text(text)
+            statuses = self.statuses()
+            self.assertEqual(statuses[self.even], "not_run")
+            self.assertEqual(statuses[self.odd], "startup_timeout")
+            results = json.loads((self.work / "results.json").read_text())
+            self.assertEqual(results[self.even]["reason"]["rerun"], path.name)
 
 
 if __name__ == "__main__":

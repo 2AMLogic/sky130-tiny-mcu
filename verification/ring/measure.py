@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-from prepare import (INV, NOMINAL, RELEASE_NS, SETTLE_NS, STAGES, STOP_NS,
+from prepare import (INV, NOMINAL, RELEASE_NS, ROOT, SETTLE_NS, STAGES, STOP_NS,
                      WIRE_FF, case_id, cases, pinned_revision)
 
 
@@ -101,6 +101,32 @@ def read_report(path):
         return {"error": str(exc)}
 
 
+def artifact_dirs(report, *fallbacks):
+    """Where one klt report's unit files may be, most specific first.
+
+    klt records `outdir` as a path (older clients), as a repo-relative path, or
+    as null for a git-ignored or external directory; `fallbacks` then applies.
+    """
+    outdir = report.get("outdir")
+    if isinstance(outdir, dict):
+        outdir = None if outdir.get("path") is None else ROOT / outdir["path"]
+    return [*([Path(outdir)] if outdir else []), *fallbacks]
+
+
+def attempt_directory(unit, dirs):
+    """The directory holding the files this attempt's unit entry describes."""
+    digests = unit.get("output_sha256")
+    if digests is None:  # Nothing to identify files by: no guessing.
+        return dirs[0] / unit["id"]
+    for directory in (base / unit["id"] for base in dirs):
+        if all((directory / output).is_file() and digests.get(output)
+               == hashlib.sha256((directory / output).read_bytes()).hexdigest()
+               for output in ("tap.dat", "pdk-sources.txt")):
+            return directory
+    raise ValueError("no files matching this attempt's output digests in "
+                     + ", ".join(str(base) for base in dirs))
+
+
 def measure(work, name, case, report, writer):
     unit, = report["units"]
     expected = hashlib.sha256((work / name / "ring.spice").read_bytes()).hexdigest()
@@ -111,7 +137,7 @@ def measure(work, name, case, report, writer):
         return dict(result, status=unit["status"], diagnostics=unit["diagnostics"])
     if expected != unit["deck_sha256"] or unit["missing_outputs"]:
         raise ValueError("deck identity mismatch or missing outputs")
-    directory = work / "output" / name
+    directory = attempt_directory(unit, report["dirs"])
     stamp = (directory / "pdk-sources.txt").read_text().splitlines()
     # Read the executing host's stamp, including for a batch simulation.
     revision, = [line.split()[1] for line in stamp if line.startswith("open_pdks ")]
@@ -126,24 +152,56 @@ def measure(work, name, case, report, writer):
     return result
 
 
-def grid_reports(data, planned, reruns=()):
-    """Split the combined grid report into one single-unit report per case.
+def grid_reports(work, data, planned, reruns=()):
+    """Split the grid results into one single-unit report per case.
 
-    A rerun report replaces a case only when the grid run did not pass it.
+    `data` is either the combined deck-list report or a `--batch-set` manifest
+    of per-case reports. `reruns` holds (path, report) pairs. A rerun replaces
+    a case only when the grid run did not pass it; a rerun without a unit
+    reports its error against the case named by its file.
     """
-    units = {}
-    for unit in data.get("units", []):
-        if unit["id"] in units:
-            raise ValueError(f"duplicate case {unit['id']}")
-        units[unit["id"]] = unit
-    for rerun in reruns:
-        unit, = rerun["units"]
-        if units.get(unit["id"], {}).get("status") == "pass":
-            raise ValueError(f"rerun of a passing case {unit['id']}")
-        units[unit["id"]] = unit
-    reports = dict.fromkeys(planned, {"error": data.get("error")})
-    reports.update({name: {"units": [unit]} for name, unit in units.items()})
-    return reports
+    units, reports = {}, {}
+
+    def add(name, report, *fallbacks):
+        if name in units or name in reports:
+            raise ValueError(f"duplicate case {name}")
+        if "units" in report:
+            unit, = report["units"]
+            units[name] = {"units": [unit], "dirs": artifact_dirs(report, *fallbacks)}
+        else:
+            reports[name] = report
+
+    if "requests" in data:
+        for entry in data["requests"]:
+            name = Path(entry["request"]).parent.name
+            if entry.get("report"):
+                path = Path(entry["report"])
+                add(name, read_report(path), path.parent)
+            else:
+                add(name, entry)
+    else:
+        for unit in data.get("units", []):
+            add(unit["id"], {**data, "units": [unit]}, work / "output")
+    reports.update(units)
+    for path, rerun in reruns:
+        if len(rerun.get("units", [])) == 1:
+            unit, = rerun["units"]
+            name = unit["id"]
+            # The shared grid directory is usable only if the digests match.
+            report = {"units": [unit],
+                      "dirs": artifact_dirs(rerun, work / path.stem, work / "output")}
+        else:
+            name = path.stem.removeprefix("rerun-")
+            if name not in planned:
+                raise ValueError(f"{path.name} has no unit and names no case")
+            report = {"error": {"rerun": path.name,
+                                "error": rerun.get("error") or "no unit report"}}
+        passed = reports.get(name, {}).get("units", [{}])[0].get("status") == "pass"
+        if passed and "units" in report:
+            raise ValueError(f"rerun of a passing case {name}")
+        reports[name] = report
+    missing = {"error": data.get("error")}
+    return {**dict.fromkeys(planned, missing), **reports}
 
 
 def summarize(work, debug_pair):
@@ -154,9 +212,11 @@ def summarize(work, debug_pair):
     if debug_pair:
         reports = {nominal: read_report(work / "nominal.json"),
                    control: read_report(work / "control.json")}
+        for report in reports.values():
+            report["dirs"] = artifact_dirs(report, work / "output")
     else:
-        reruns = [read_json(path) for path in sorted(work.glob("rerun-*.json"))]
-        reports = grid_reports(read_report(work / "grid.json"), planned, reruns)
+        reruns = [(path, read_report(path)) for path in sorted(work.glob("rerun-*.json"))]
+        reports = grid_reports(work, read_report(work / "grid.json"), planned, reruns)
     results = {}
     with (work / "edges.csv").open("w", newline="") as csvfile:
         writer = csv.writer(csvfile, lineterminator="\n")
