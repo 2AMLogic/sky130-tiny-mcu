@@ -1,0 +1,11 @@
+{
+  "commit": "5521209c579dcebd036bc4517e9487e77403bf08",
+  "pdk_revision": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "tool_versions": {
+    "cocotb": "2.0.1",
+    "iverilog": "13.0",
+    "klt": "0.9.2",
+    "yosys": "0.67+post"
+  },
+  "command": "python3 -I verification/tools/run_periph.py"
+}

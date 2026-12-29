@@ -7,8 +7,10 @@ party can run.
 
 | Path | Holds |
 | --- | --- |
-| `Makefile`, `cocotb.mk` | runner entry point for the harness, SERV wrapper, shared memory and implementation flow |
+| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `periph` for the peripheral RTL, `memory` for the shared memory, `flow-smoke` for the implementation flow — see also the SERV wrapper targets below |
 | `tests/smoke/` | the harness smoke test (`make smoke`): a trivial counter DUT and its cocotb module, self-contained, **not** design RTL |
+| `tests/periph/` | the standalone timer, UART and GPIO tests (`make periph`) on `../rtl/tiny_periph.v` |
+| `tools/run_periph.py` | runs `make periph` and the block area synthesis (`../flow/periph/`) and writes a `records/periph/` record; needs the flow pins |
 | `tools/lint_records.py` | linter for `records/` (stdlib only) |
 | `tools/run_flow_smoke.py` | the implementation-flow runner (`make flow-smoke`): drives the six `klt` verbs request-by-request, gates on their JSON envelopes, writes the append-only `records/flow-smoke/` record |
 | `tools/tests/` | good and bad record fixtures for the linter, the linter's fixture test, and the flow-smoke gate tests (`test_run_flow_smoke.py`, no PDK or EDA tools needed) |
@@ -194,6 +196,7 @@ queue entries and pushes to `main`:
 | `scripts/setup-env.sh --check` | the whole environment verified against both pins before anything runs; fails, never skips, on a mismatch |
 | without cocotb, `make smoke` must fail | the fail-not-skip guard, exercised against the runner's bare `python3` |
 | `make -C verification smoke` | the smoke test, on a clean checkout, writing a record |
+| `make -C verification periph` | the peripheral RTL tests (no record; area synthesis stays local) |
 | `make -C verification core-smoke`, `scripts/tests/test-core-pin.sh` | the checked SERV wrapper executes its program, and a changed source fails verification |
 | `make -C verification memory` | RTL retention, negative control, memory/RF transactions and the CSR fetch test |
 | `python3 -I verification/tools/lint_records.py` | the records tree (including the record the run just wrote) |

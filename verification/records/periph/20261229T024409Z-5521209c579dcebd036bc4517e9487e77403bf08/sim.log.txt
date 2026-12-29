@@ -1,0 +1,73 @@
+make: Entering directory '<repo>/verification'
+make -f <repo>/verification/cocotb.mk \
+    TESTDIR=<repo>/verification/tests/periph TOPLEVEL=tiny_periph MODULE=test_periph \
+    VERILOG_SOURCES="<repo>/rtl/tiny_periph.v <repo>/rtl/periph_timer.v <repo>/rtl/periph_uart.v <repo>/rtl/periph_gpio.v" \
+    COCOTB_HDL_TIMEUNIT=1ns COCOTB_HDL_TIMEPRECISION=100ps \
+    COCOTB_RESULTS_FILE=<repo>/verification/sim_build/periph/results.xml \
+    SIM_BUILD=<repo>/verification/sim_build/periph
+make[1]: Entering directory '<repo>/verification'
+rm -f <repo>/verification/sim_build/periph/results.xml
+"make" -f <repo>/verification/cocotb.mk <repo>/verification/sim_build/periph/results.xml
+make[2]: Entering directory '<repo>/verification'
+~/.local/bin/iverilog -o <repo>/verification/sim_build/periph/sim.vvp -s tiny_periph -g2012 -f <repo>/verification/sim_build/periph/cmds.f  <repo>/rtl/tiny_periph.v <repo>/rtl/periph_timer.v <repo>/rtl/periph_uart.v <repo>/rtl/periph_gpio.v
+rm -f <repo>/verification/sim_build/periph/results.xml
+COCOTB_TEST_MODULES=test_periph COCOTB_TESTCASE= COCOTB_TEST_FILTER= COCOTB_TOPLEVEL=tiny_periph TOPLEVEL_LANG=verilog \
+         ~/.local/bin/vvp -M <repo>/.venv/lib/python3.13/site-packages/cocotb/libs -m libcocotbvpi_icarus   <repo>/verification/sim_build/periph/sim.vvp   
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.13.0rc1 interpreter at <repo>/.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with 1798512192
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from <repo>/.venv/lib/python3.13/site-packages/cocotb
+     0.00ns INFO     cocotb.regression                  pytest not found, install it to enable better AssertionError messages
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_periph.registers_widths_and_access (1/13)
+                                                            All nine registers: width, access mode, byte lanes, reset values.
+  2535.00ns INFO     cocotb.regression                  test_periph.registers_widths_and_access passed
+  2535.00ns INFO     cocotb.regression                  running test_periph.unmapped_reads_zero_writes_ignored (2/13)
+ 12960.10ns INFO     cocotb.regression                  test_periph.unmapped_reads_zero_writes_ignored passed
+ 12960.10ns INFO     cocotb.regression                  running test_periph.acknowledge_is_one_clock (3/13)
+ 13085.20ns INFO     cocotb.regression                  test_periph.acknowledge_is_one_clock passed
+ 13085.20ns INFO     cocotb.regression                  running test_periph.timer_counts_and_wraps (4/13)
+ 13980.30ns INFO     cocotb.regression                  test_periph.timer_counts_and_wraps passed
+ 13980.30ns INFO     cocotb.regression                  running test_periph.timer_irq_deadlines (5/13)
+ 27685.40ns INFO     cocotb.regression                  test_periph.timer_irq_deadlines passed
+ 27685.40ns INFO     cocotb.regression                  running test_periph.uart_transmit (6/13)
+255030.50ns INFO     cocotb.regression                  test_periph.uart_transmit passed
+255030.50ns INFO     cocotb.regression                  running test_periph.uart_divisor_zero_and_first_edge (7/13)
+287865.60ns INFO     cocotb.regression                  test_periph.uart_divisor_zero_and_first_edge passed
+287865.60ns INFO     cocotb.regression                  running test_periph.uart_receive_tolerance (8/13)
+                                                            Distinct back-to-back bytes at -2 %, nominal and +2 % bit period.
+5546440.70ns INFO     cocotb.regression                  test_periph.uart_receive_tolerance passed
+5546440.70ns INFO     cocotb.regression                  running test_periph.uart_bad_stop_and_false_start (9/13)
+5590835.80ns INFO     cocotb.regression                  test_periph.uart_bad_stop_and_false_start passed
+5590835.80ns INFO     cocotb.regression                  running test_periph.uart_ready_and_data_register (10/13)
+5604340.90ns INFO     cocotb.regression                  test_periph.uart_ready_and_data_register passed
+5604340.90ns INFO     cocotb.regression                  running test_periph.uart_read_on_completion_edge (11/13)
+5648636.00ns INFO     cocotb.regression                  test_periph.uart_read_on_completion_edge passed
+5648636.00ns INFO     cocotb.regression                  running test_periph.gpio_outputs_enables_inputs (12/13)
+5649301.10ns INFO     cocotb.regression                  test_periph.gpio_outputs_enables_inputs passed
+5649301.10ns INFO     cocotb.regression                  running test_periph.pinmux_and_reset (13/13)
+5649906.20ns INFO     cocotb.regression                  test_periph.pinmux_and_reset passed
+5649906.20ns INFO     cocotb.regression                  ********************************************************************************************************
+                                                         ** TEST                                            STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         ********************************************************************************************************
+                                                         ** test_periph.registers_widths_and_access          PASS        2535.00           0.02     101513.85  **
+                                                         ** test_periph.unmapped_reads_zero_writes_ignored   PASS       10425.00           0.10     106227.09  **
+                                                         ** test_periph.acknowledge_is_one_clock             PASS         125.00           0.00     107856.00  **
+                                                         ** test_periph.timer_counts_and_wraps               PASS         895.00           0.01     105027.76  **
+                                                         ** test_periph.timer_irq_deadlines                  PASS       13705.00           0.15      89839.55  **
+                                                         ** test_periph.uart_transmit                        PASS      227345.00           1.84     123750.07  **
+                                                         ** test_periph.uart_divisor_zero_and_first_edge     PASS       32835.00           0.21     159002.82  **
+                                                         ** test_periph.uart_receive_tolerance               PASS     5258575.00          50.13     104889.40  **
+                                                         ** test_periph.uart_bad_stop_and_false_start        PASS       44395.00           0.22     198109.12  **
+                                                         ** test_periph.uart_ready_and_data_register         PASS       13505.00           0.07     181556.76  **
+                                                         ** test_periph.uart_read_on_completion_edge         PASS       44295.00           0.26     172788.83  **
+                                                         ** test_periph.gpio_outputs_enables_inputs          PASS         665.00           0.01     115975.56  **
+                                                         ** test_periph.pinmux_and_reset                     PASS         605.00           0.01      83124.90  **
+                                                         ********************************************************************************************************
+                                                         ** TESTS=13 PASS=13 FAIL=0 SKIP=0                            5649906.20          53.05     106510.15  **
+                                                         ********************************************************************************************************
+make[2]: Leaving directory '<repo>/verification'
+make[1]: Leaving directory '<repo>/verification'
+make: Leaving directory '<repo>/verification'
+<repo>/.venv/lib/python3.13/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:66: Using MODULE is deprecated, please use COCOTB_TEST_MODULES instead.

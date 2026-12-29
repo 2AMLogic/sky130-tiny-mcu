@@ -1,0 +1,24 @@
+{
+  "blocks": {
+    "timer": {
+      "mapped_um2": 2866.5,
+      "sequential_um2": 1786.71,
+      "estimate_um2": 2700
+    },
+    "uart": {
+      "mapped_um2": 3582.19,
+      "sequential_um2": 1866.79,
+      "estimate_um2": 3000
+    },
+    "gpio_pinmux": {
+      "mapped_um2": 588.06,
+      "sequential_um2": 410.39,
+      "estimate_um2": 600
+    },
+    "shared": {
+      "mapped_um2": 778.25,
+      "estimate_um2": null
+    }
+  },
+  "total_mapped_um2": 7815.0
+}

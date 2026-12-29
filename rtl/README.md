@@ -1,5 +1,9 @@
 # RTL
 
+Verilog sources: the SERV core wrapper, the shared firmware and register
+memory, and the peripheral blocks. The peripherals are not yet connected to
+the core or memory.
+
 ## SERV core
 
 `tiny_mcu_core` wraps unmodified upstream `servile`, which instantiates
@@ -47,9 +51,34 @@ updates the output register. Idle cycles and writes hold its value.
 See [decision 0002](../spec/decisions/0002-memory.md) and the
 [memory verification commands](../verification/README.md#shared-memory).
 
-## Upstream notices
+### Upstream notices
 
 The checkout preserves the ISC licence in `LICENSE` (Copyright 2019, Olof
 Kindgren) and all source headers. Servile and its adapter carry Apache-2.0
 SPDX notices. See the individual files at the pinned revision.
 [Upstream licence](https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/LICENSE)
+
+## Peripherals
+
+| File | Holds |
+| --- | --- |
+| `tiny_periph.v` | the peripheral bus port: address decode, acknowledge, read mux |
+| `periph_timer.v` | COUNT, COMPARE and the timer IRQ |
+| `periph_uart.v` | polled 8N1 UART |
+| `periph_gpio.v` | four GPIOs and the pin mux |
+
+The register map is
+[decision 0004](../spec/decisions/0004-peripherals.md) (still `proposed`).
+Behaviour that record leaves open:
+
+- Addresses are decoded on `adr[31:2]`; `adr[1:0]` is ignored.
+- `sel` gates writes per byte lane. A DATA read consumes on any `sel`.
+- A DATA write while TX is busy is dropped.
+- DIVISOR 1..15 is unsupported (16 is the smallest value tested). A DATA write
+  with DIVISOR zero sends a frame with 65536-clock bits.
+- `rst` asserts asynchronously and must deassert synchronously. It clears
+  COUNT, DIVISOR, OUT, OE, PINMUX, RX-ready and in-flight frames. COMPARE has
+  no reset, so `o_timer_irq` is meaningful once software has written it.
+- `gpio` bit *n* is package pin *n*+3; `i_uart_rx` is pin 7.
+
+Tests: `make -C verification periph`.
