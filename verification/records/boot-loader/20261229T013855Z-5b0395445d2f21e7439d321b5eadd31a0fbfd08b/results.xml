@@ -1,0 +1,17 @@
+<testsuites name="results">
+  <testsuite name="all" package="all">
+    <property name="random_seed" value="1798508168" />
+    <testcase name="test_spi_ready_from_unknown_state" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="388" time="1.269348382949829" sim_time_ns="138000.0" ratio_time="108717.19840955155" />
+    <testcase name="test_spi_randomized_state_and_fast_clock" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="396" time="2.1520774364471436" sim_time_ns="182620.0" ratio_time="84857.5413259695" />
+    <testcase name="test_spi_blank_image" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="409" time="0.9600734710693359" sim_time_ns="138125.0" ratio_time="143869.19768354343" />
+    <testcase name="test_spi_busy_flash_across_mcu_reset" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="416" time="3.3753416538238525" sim_time_ns="524000.0" ratio_time="155243.54383692436" />
+    <testcase name="test_spi_interrupted_by_reset" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="449" time="1.3782148361206055" sim_time_ns="211125.0" ratio_time="153187.29305967563" />
+    <testcase name="test_handoff_against_worst_case_gpio" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="459" time="3.8913419246673584" sim_time_ns="356595.0" ratio_time="91638.05363376868" />
+    <testcase name="test_uart_boot_bit_periods" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="511" time="53.24945855140686" sim_time_ns="23170937.5" ratio_time="435139.4010444416" />
+    <testcase name="test_uart_slowest_training" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="527" time="7.512248754501343" sim_time_ns="3116593.75" ratio_time="414868.28403180017" />
+    <testcase name="test_uart_idle_qualification" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="541" time="0.22980189323425293" sim_time_ns="70337.5" ratio_time="306078.8534422566" />
+    <testcase name="test_uart_bad_training_then_good" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="561" time="10.23301076889038" sim_time_ns="3759375.0" ratio_time="367377.2152599473" />
+    <testcase name="test_uart_framing_error_restarts_at_zero" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="587" time="11.426877498626709" sim_time_ns="3906624.9999999963" ratio_time="341880.3606207818" />
+    <testcase name="test_uart_interrupted_by_reset" classname="test_boot" file="./verification/tests/boot/test_boot.py" lineno="606" time="6.999903440475464" sim_time_ns="2094937.5" ratio_time="299280.9140603949" />
+  </testsuite>
+</testsuites>

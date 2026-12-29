@@ -1,0 +1,11 @@
+{
+  "commit": "5b0395445d2f21e7439d321b5eadd31a0fbfd08b",
+  "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "tool_versions": {
+    "cocotb": "2.0.1",
+    "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)",
+    "yosys": "Yosys 0.67+post (git sha1 b8e7da6f40ae8f552c116bf6c359b07c6533e159, Release, GNU /usr/bin/c++ 13.3.0)",
+    "klt": "klt 0.9.2"
+  },
+  "command": "python3 -I verification/tools/record_boot.py"
+}
