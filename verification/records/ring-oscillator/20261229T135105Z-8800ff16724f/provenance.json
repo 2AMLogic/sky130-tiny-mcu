@@ -1,0 +1,213 @@
+{
+  "commit": "8800ff16724f9182b333c4fb459c97adcc8a6ad1",
+  "reduction_commit": "4e7822f535d6369cd40802d66c8422b0808786bd",
+  "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "tool_versions": {
+    "ngspice": "ngspice-47",
+    "klt_client": "klt 0.10.16.dev169+gb56da446577e",
+    "klt_runner": "0.10.0",
+    "yosys": "Yosys 0.67+post (git sha1 b8e7da6f40ae8f552c116bf6c359b07c6533e159)",
+    "python3": "3.12.3"
+  },
+  "command": "export PDK_ROOT=\"${PDK_ROOT:-$HOME/.ciel}\"\nwork=flow/build/ring-study\npython3 verification/ring/prepare.py \"$work\"\nklt sim \"$work/request.json\" --backend batch --wait-for-capacity 600 -o \"$work/output\" --format json > \"$work/grid.json\"\nklt sim \"$work/tt_025C_1v80-nand2_1-511-wire/request.json\" --backend local -o \"$work/output\" --format json > \"$work/rerun-tt_025C_1v80-nand2_1-511-wire.json\"\npython3 verification/ring/measure.py \"$work\"",
+  "fleet_jobs": {
+    "grid": {
+      "job_id": "klt-sim-a22d0d5d99a3",
+      "instance_type": "c6i.4xlarge",
+      "lifecycle": "spot",
+      "elapsed_seconds": 1145
+    }
+  },
+  "units": {
+    "tt_025C_1v80-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1079.024,
+      "samples": 36019,
+      "tap_dat_sha256": "a6236efec9ede9e7579b47fefe809db060eea4fb641892c61ffd31574da5c0c8"
+    },
+    "tt_025C_1v80-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1017.334,
+      "samples": 36019,
+      "tap_dat_sha256": "cd233b76cb4afd0f768fece8ea394c0e0e0823ab40948de9e1bca330566d45ee"
+    },
+    "tt_100C_1v80-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 961.677,
+      "samples": 36019,
+      "tap_dat_sha256": "7afbb1d77689eff9aec9f846e1b3fc69d4c8f34dfdb0adf5e77ba61503e9c176"
+    },
+    "tt_100C_1v80-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 927.794,
+      "samples": 36019,
+      "tap_dat_sha256": "f477e9b439a3c51a72a81713b5000f3aba2f841731359218a151ee8895992206"
+    },
+    "ss_n40C_1v60-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 893.553,
+      "samples": 36019,
+      "tap_dat_sha256": "78cd07a4d75ae9920a8fd618e779e9dfb016fca8251eab585ee4fd1202b44cb7"
+    },
+    "ss_n40C_1v60-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 890.437,
+      "samples": 36019,
+      "tap_dat_sha256": "29ce9da0f1f7574cc5f1c6d86f6b2f8b1d57a6d8ca21ff16bef21b91d0045be4"
+    },
+    "ss_n40C_1v76-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1001.594,
+      "samples": 36019,
+      "tap_dat_sha256": "1c0081c73d64b4baa4978e0fcafb9f58412898acec49656476d3249f816819c9"
+    },
+    "ss_n40C_1v76-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 977.015,
+      "samples": 36019,
+      "tap_dat_sha256": "10b08cb86bfd35c7dc4e3ab46082ab7d7cdc351100994d1aa48e5607c9a81276"
+    },
+    "ss_100C_1v60-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 905.802,
+      "samples": 36019,
+      "tap_dat_sha256": "9a9ccdcc09f5c4ad5a1740a564d460d1242404647b4beea4438107afdfd54d35"
+    },
+    "ss_100C_1v60-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 968.509,
+      "samples": 36019,
+      "tap_dat_sha256": "04a6c992d4601a8bc7832724b31703d15cbe7b8be723cb7a12ed9d340846b58b"
+    },
+    "ff_n40C_1v65-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1118.453,
+      "samples": 36019,
+      "tap_dat_sha256": "c04c782b188e33002d428e5bf6b3b826fadcdc5067cd661c6e6112ea3b5136ef"
+    },
+    "ff_n40C_1v65-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1079.639,
+      "samples": 36019,
+      "tap_dat_sha256": "43ebdb42ff409c0f8deadb8d731fbe055e52e8d64085a577dd34c8eab68054c7"
+    },
+    "ff_n40C_1v76-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1103.135,
+      "samples": 36019,
+      "tap_dat_sha256": "9db41885ad07d49a0b700cfe03c3e73708b20f06b6bb149b0dac3b02a20f5495"
+    },
+    "ff_n40C_1v76-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1089.073,
+      "samples": 36019,
+      "tap_dat_sha256": "2ffeae5c21bc2d3726da39cd8d656f267217255be848de89288b1cb18557cc91"
+    },
+    "ff_n40C_1v95-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1134.838,
+      "samples": 36019,
+      "tap_dat_sha256": "69f576814388e868f8d475cd2609bb4268eb8cd454fe2887cafde00359a429f6"
+    },
+    "ff_n40C_1v95-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1122.735,
+      "samples": 36019,
+      "tap_dat_sha256": "4da3fdfa1d5683c5e30d8517068b199af5228b380fff9375756fbd8cbe4ff088"
+    },
+    "ff_100C_1v65-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1083.222,
+      "samples": 36019,
+      "tap_dat_sha256": "e21fc111ce020f7f03f718bfc8e9d1fb9028f6fd7814a339e046843a2d75ebfd"
+    },
+    "ff_100C_1v65-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1069.594,
+      "samples": 36019,
+      "tap_dat_sha256": "f5262ff3a80892920013e30475d82e5876c4e4b647d0364470cc6c51c877d78f"
+    },
+    "ff_100C_1v95-inv_1-739-zero": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1057.233,
+      "samples": 36019,
+      "tap_dat_sha256": "d4d2f97d951fa06a11a9079dc4acc30ee50e97af423f0279396cf0d65c063a5f"
+    },
+    "ff_100C_1v95-inv_1-739-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 1089.703,
+      "samples": 36019,
+      "tap_dat_sha256": "563ae0d31de5841787a5ae7ebaccf6bdd4888df5381d741fe6f2ea4330bdaa4b"
+    },
+    "tt_025C_1v80-inv_1-511-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 699.115,
+      "samples": 36019,
+      "tap_dat_sha256": "ab6738ddd2412e0e5277d687271aea8389daaf7217503f2cc983b82145ec8afd"
+    },
+    "tt_025C_1v80-nand2_1-511-wire": {
+      "backend": "batch",
+      "status": "error",
+      "exit_code": -9,
+      "elapsed_s": 54.19
+    },
+    "tt_025C_1v80-inv_1-740-wire": {
+      "backend": "batch",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 783.778,
+      "samples": 36023,
+      "tap_dat_sha256": "1415be0838930dc3c0ebc0d0ee7272d645d95fcdeb1fff5657cc1e19807ec11f"
+    },
+    "tt_025C_1v80-nand2_1-511-wire (rerun)": {
+      "backend": "local",
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_s": 971.457,
+      "samples": 36019,
+      "tap_dat_sha256": "5a798935b383bd813ff7a61e839d398a44f6b5d6b5149328f424a45079d93424"
+    }
+  }
+}

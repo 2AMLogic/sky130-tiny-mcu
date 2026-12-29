@@ -17,7 +17,7 @@ For a different odd count, set the Verilog parameter
 full-size corner/load runs settled. At nominal TT with the estimated wire
 load the longest period is 41.754 ns, inside the proposed 62.5 ns. Five
 slow-corner runs exceed 62.5 ns, where the proposed target states no limit.
-[Full grid record](../records/ring-oscillator/@REC@/README.md)
+[Full grid record](../records/ring-oscillator/20261229T135105Z-8800ff16724f/README.md)
 
 The first record covers the loaded nominal ring and its even-stage control.
 [Measurements and replay provenance](../records/ring-oscillator/20261229T025748Z-cd7071ae6f85/README.md)
