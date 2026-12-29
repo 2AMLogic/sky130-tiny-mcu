@@ -50,8 +50,9 @@ python3 verification/ring/measure.py "$work"
 
 A case that fails in the fleet job can be run again on its own. The reducer
 takes each `rerun-*.json` report in place of a grid case that did not pass.
-Give each rerun its own output directory, named like its report. A rerun that
-ends without a unit result is listed against its case and fails the reduction.
+Give each rerun its own output directory, named like its report. The reducer
+ignores retries for passing grid units. For other units, a retry that ends
+without a unit result is listed against its case and fails the reduction.
 
 ```sh
 case=tt_025C_1v80-nand2_1-511-wire
@@ -61,8 +62,10 @@ klt sim "$work/$case/request.json" --backend local -o "$work/rerun-$case" \
 
 klt does not record a git-ignored or external output directory in its report,
 so the reducer looks in these named places and checks each file against the
-unit's output digests. A `grid.json` written by `klt sim --batch-set` (one
-report per case) is read too.
+unit's output digests. When the client reports unknown digests, keep the
+worker's `unit.json` with the attempt's files so the reducer can match the
+execution metadata and verify the digests recorded there. The reducer also
+reads a `grid.json` written by `klt sim --batch-set` (one report per case).
 
 For a debug run at the loaded nominal operating point, use the odd ring and
 its matched even control in a fresh scratch directory prepared as above.

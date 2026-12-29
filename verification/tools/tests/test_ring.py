@@ -107,13 +107,14 @@ class RingGridReport(unittest.TestCase):
             measure.grid_reports(Path("w"), data, ["a"])
 
     def test_rerun_replaces_only_a_case_that_did_not_pass(self):
-        data = {"units": [{"id": "a", "status": "error"}]}
-        rerun = {"units": [{"id": "a", "status": "pass"}]}
-        reruns = [(Path("w/rerun-a.json"), rerun)]
-        report = measure.grid_reports(Path("w"), data, ["a"], reruns)["a"]
-        self.assertEqual(report["units"], rerun["units"])
-        with self.assertRaisesRegex(ValueError, "rerun of a passing case"):
-            measure.grid_reports(Path("w"), rerun, ["a"], reruns)
+        failed = {"units": [{"id": "a", "status": "error"}]}
+        passed = {"units": [{"id": "a", "status": "pass"}]}
+        work = Path("w")
+        path = work / "rerun-a.json"
+        reports = measure.grid_reports(work, failed, ["a"], [(path, passed)])
+        self.assertEqual(reports["a"]["units"], passed["units"])
+        reports = measure.grid_reports(work, passed, ["a"], [(path, failed)])
+        self.assertEqual(reports["a"]["units"], passed["units"])
 
 
 class RingSummary(unittest.TestCase):
@@ -155,6 +156,16 @@ class RingSummary(unittest.TestCase):
                     output_sha256={output: hashlib.sha256(text.encode()).hexdigest()
                                    for output, text in files.items()})
 
+    def fleet_unit(self, name, directory, level, duration_s):
+        """A v0.10.0 worker record as reported by the b56da446577e client."""
+        result = self.unit(name, directory, level)
+        hashes = result.pop("output_sha256")
+        result.update(duration_s=duration_s, exit_code=0, outputs=list(hashes))
+        self.write(f"{directory}/{name}/unit.json", {"record_version": 1,
+                                                     "result": result, "output_sha256": hashes})
+        return dict(result, output_sha256=dict.fromkeys(hashes), stdout_sha256=None,
+                    stderr_sha256=None, input_sha256=None, include_sha256=None)
+
     def statuses(self):
         self.assertFalse(measure.summarize(self.work, False))
         results = json.loads((self.work / "results.json").read_text())
@@ -182,7 +193,37 @@ class RingSummary(unittest.TestCase):
         self.write(f"rerun-{self.even}.json", {"units": [unit]})
         self.assertEqual(self.statuses()[self.even], "invalid_evidence")
 
-    def test_reads_batch_set_manifest(self):
+    def test_rerun_can_reuse_grid_output_with_report_digests(self):
+        self.failed_grid()
+        unit = self.unit(self.even, "output", 0.9)
+        self.write(f"rerun-{self.even}.json", {"units": [unit]})
+        self.assertEqual(self.statuses()[self.even], "control_failed")
+
+    def test_client_unknown_hashes_can_be_verified_with_worker_record(self):
+        odd = self.unit(self.odd, "output", 0)
+        even = self.fleet_unit(self.even, "output", 0, duration_s=1.0)
+        self.write("grid.json", {"units": [odd, even], "outdir": {"path": None}})
+        self.assertEqual(self.statuses()[self.even], "quiet_control")
+
+        unit_dir = self.work / "output" / self.even
+        (unit_dir / "tap.dat").write_text("0 0.9\n1e-11 0.9\n2e-11 0.9\n")
+        self.assertEqual(self.statuses()[self.even], "invalid_evidence")
+
+    def test_client_unknown_hashes_do_not_allow_a_stale_retry_record(self):
+        self.failed_grid()
+        directory = f"rerun-{self.even}"
+        even = self.fleet_unit(self.even, directory, 0.9, duration_s=1.0)
+        self.write(f"{directory}.json", {"units": [even]})
+        self.assertEqual(self.statuses()[self.even], "control_failed")
+
+        self.fleet_unit(self.even, directory, 0, duration_s=2.0)
+        self.assertEqual(self.statuses()[self.even], "invalid_evidence")
+
+        (self.work / directory / self.even / "unit.json").unlink()
+        self.fleet_unit(self.even, "output", 0, duration_s=1.0)
+        self.assertEqual(self.statuses()[self.even], "invalid_evidence")
+
+    def batch_set(self):
         entries = []
         for name in (self.odd, self.even):
             unit = self.unit(name, f"set/{name}", 0)
@@ -192,7 +233,27 @@ class RingSummary(unittest.TestCase):
             entries.append({"request": f"{self.work}/{name}/request.json",
                             "report": str(report)})
         self.write("grid.json", {"requests": entries})
+
+    def test_reads_batch_set_manifest(self):
+        self.batch_set()
         self.assertEqual(self.statuses()[self.even], "quiet_control")
+
+    def test_incomplete_batch_set_member_preserves_sibling(self):
+        self.batch_set()
+        for units in ([], None):
+            with self.subTest(units=units):
+                self.write(f"set/{self.odd}/report.json", {"units": units})
+                self.assertEqual(self.statuses(), {self.odd: "invalid_evidence",
+                                                   self.even: "quiet_control"})
+
+    def test_incomplete_retry_preserves_passing_grid_case(self):
+        odd = self.unit(self.odd, "output", 0)
+        even = self.unit(self.even, "output", 0)
+        self.write("grid.json", {"units": [odd, even]})
+        for text in ('{"error": "submission refused"}', "", '{"units": []}', "null"):
+            with self.subTest(text=text):
+                (self.work / f"rerun-{self.even}.json").write_text(text)
+                self.assertEqual(self.statuses()[self.even], "quiet_control")
 
     def test_failed_rerun_is_reported_against_its_case_only(self):
         self.failed_grid()
