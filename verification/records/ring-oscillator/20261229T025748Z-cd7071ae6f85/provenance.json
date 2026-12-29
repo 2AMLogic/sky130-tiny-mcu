@@ -1,0 +1,28 @@
+{
+  "commit": "cd7071ae6f859aa86f64b017d77a0c99553b049b",
+  "reduction_commit": "2902015c058ed0c043c8c3e203584a09e0c31b54",
+  "pdk_revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "tool_versions": {
+    "ngspice": "ngspice-47",
+    "klt": "klt 0.9.2.dev111+g978f7464fae1",
+    "yosys": "Yosys 0.67+post (git sha1 b8e7da6f40ae8f552c116bf6c359b07c6533e159, Release, GNU /usr/bin/c++ 13.3.0)",
+    "python3": "3.12.3"
+  },
+  "command": "export PDK_ROOT=\"${PDK_ROOT:-$HOME/.ciel}\"\nwork=flow/build/ring-run\npython3 verification/ring/prepare.py \"$work\"\nklt sim \"$work/tt_025C_1v80-inv_1-739-wire/request.json\" --backend local -o \"$work/output\" --format json > \"$work/nominal.json\"\nklt sim \"$work/tt_025C_1v80-inv_1-740-wire/request.json\" --backend local -o \"$work/output\" --format json > \"$work/control.json\"\npython3 verification/ring/measure.py \"$work\" --debug-pair",
+  "units": {
+    "tt_025C_1v80-inv_1-739-wire": {
+      "backend": "local",
+      "elapsed_s": 582.096,
+      "exit_code": 0,
+      "samples": 36019,
+      "tap_dat_sha256": "cd233b76cb4afd0f768fece8ea394c0e0e0823ab40948de9e1bca330566d45ee"
+    },
+    "tt_025C_1v80-inv_1-740-wire": {
+      "backend": "local",
+      "elapsed_s": 472.872,
+      "exit_code": 0,
+      "samples": 36023,
+      "tap_dat_sha256": "1415be0838930dc3c0ebc0d0ee7272d645d95fcdeb1fff5657cc1e19807ec11f"
+    }
+  }
+}
