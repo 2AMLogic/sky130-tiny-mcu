@@ -1,0 +1,4 @@
+2885.00ns INFO     cocotb.regression                  test_core.program_stores_sum passed
+** TESTS=1 PASS=1 FAIL=0 SKIP=0               2885.00           0.01     483346.00  **
+olofk/serv verified at f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8
+rtl/serv_top.v: FAILED

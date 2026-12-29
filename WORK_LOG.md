@@ -9,6 +9,12 @@ _None yet._
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #6**: spec: draft target table and seven decision records
+- **Issue #70** (closed): README and spec index still describe the target spec as proposed after row 1/2-base ratification
+- **Issue #1** (closed): Draft and ratify the target spec
+
 ### 2026-12-26
 
 - **PR #86**: chore: remove unread klt_install and klayout_package_min from layout/toolchain.json
