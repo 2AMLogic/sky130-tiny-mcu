@@ -11,6 +11,9 @@ tap, so the connection is independent of Yosys instance names.
 For a different odd count, set the Verilog parameter
 `STAGES` at elaboration.
 
+The first record covers the loaded nominal ring and its even-stage control.
+[Measurements and replay provenance](../records/ring-oscillator/20261229T025748Z-cd7071ae6f85/README.md)
+
 ## Replay
 
 From the repository root, select the pinned sky130A installation described
