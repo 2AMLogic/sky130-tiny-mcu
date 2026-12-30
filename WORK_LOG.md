@@ -9,6 +9,20 @@ _None yet._
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #99**: Record the full boot-clock ring grid and pick the 739-stage candidate
+- **PR #95**: Add the reset sequence and SPI/UART boot loaders
+- **PR #96**: feat: share one sky130 latch RAM between firmware and registers
+- **PR #98**: feat: add a SKY130 boot-clock ring and nominal SPICE evidence
+- **PR #97**: Build the timer, UART and GPIO registers with tests
+- **PR #94**: feat: integrate and verify the pinned SERV core wrapper
+- **Issue #92** (closed): Design the ring oscillator and simulate its start-up and speed
+- **Issue #91** (closed): Build the reset sequence and the SPI and UART boot loaders
+- **Issue #89** (closed): Build the 256-byte latch memory shared by firmware and registers
+- **Issue #90** (closed): Build the timer, UART and GPIO registers with tests
+- **Issue #88** (closed): Bring in the pinned SERV core and run its tests from this repo
+
 ### 2026-12-28
 
 - **PR #6**: spec: draft target table and seven decision records
