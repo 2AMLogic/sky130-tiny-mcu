@@ -1,0 +1,10 @@
+{
+  "commit": "b60caf646fab0895eec1470c026ef4d1b5288425",
+  "pdk_revision": "n/a, no PDK used (RTL simulation only)",
+  "tool_versions": {
+    "cocotb": "2.0.1",
+    "iverilog": "13.0",
+    "riscv64-unknown-elf-as": "GNU assembler (GNU Binutils) 2.47.20260726"
+  },
+  "command": "python3 -I verification/tools/record_mcu.py"
+}
