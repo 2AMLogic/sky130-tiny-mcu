@@ -1,0 +1,43 @@
+make[1]: Entering directory './verification'
+rm -f ./verification/sim_build/record-f4bnfg6q/mcu/results.xml
+"make" -f ./verification/cocotb.mk ./verification/sim_build/record-f4bnfg6q/mcu/results.xml
+make[2]: Entering directory './verification'
+mkdir -p ./verification/sim_build/record-f4bnfg6q/mcu
+/usr/local/bin/iverilog -o ./verification/sim_build/record-f4bnfg6q/mcu/sim.vvp -s tb_mcu -g2012 -f ./verification/sim_build/record-f4bnfg6q/mcu/cmds.f  ./verification/sim_build/serv/rtl/serv_aligner.v ./verification/sim_build/serv/rtl/serv_alu.v ./verification/sim_build/serv/rtl/serv_bufreg.v ./verification/sim_build/serv/rtl/serv_bufreg2.v ./verification/sim_build/serv/rtl/serv_compdec.v ./verification/sim_build/serv/rtl/serv_csr.v ./verification/sim_build/serv/rtl/serv_ctrl.v ./verification/sim_build/serv/rtl/serv_debug.v ./verification/sim_build/serv/rtl/serv_decode.v ./verification/sim_build/serv/rtl/serv_immdec.v ./verification/sim_build/serv/rtl/serv_mem_if.v ./verification/sim_build/serv/rtl/serv_rf_if.v ./verification/sim_build/serv/rtl/serv_rf_ram.v ./verification/sim_build/serv/rtl/serv_rf_ram_if.v ./verification/sim_build/serv/rtl/serv_rf_top.v ./verification/sim_build/serv/rtl/serv_state.v ./verification/sim_build/serv/rtl/serv_top.v ./verification/sim_build/serv/servile/servile.v ./verification/sim_build/serv/servile/servile_arbiter.v ./verification/sim_build/serv/servile/servile_mux.v ./verification/sim_build/serv/servile/servile_rf_mem_if.v ./verification/../rtl/tiny_mcu_core.v ./rtl/latch_ram.v ./rtl/mcu_memory.v ./rtl/tiny_periph.v ./rtl/periph_timer.v ./rtl/periph_uart.v ./rtl/periph_gpio.v ./rtl/tiny_mcu.v ./verification/../rtl/boot/reset_sync.v ./verification/../rtl/boot/boot_loader.v ./verification/../rtl/boot/boot_pin_mux.v ./verification/../rtl/boot/boot_top.v ./verification/tests/mcu/ring_oscillator_sim.v ./verification/tests/mcu/tb_mcu.v
+./.venv/lib/python3.12/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:66: Using MODULE is deprecated, please use COCOTB_TEST_MODULES instead.
+rm -f ./verification/sim_build/record-f4bnfg6q/mcu/results.xml
+COCOTB_TEST_MODULES=test_mcu COCOTB_TESTCASE= COCOTB_TEST_FILTER= COCOTB_TOPLEVEL=tb_mcu TOPLEVEL_LANG=verilog \
+         /usr/local/bin/vvp -M ./.venv/lib/python3.12/site-packages/cocotb/libs -m libcocotbvpi_icarus   ./verification/sim_build/record-f4bnfg6q/mcu/sim.vvp   
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.12.4 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with 1798688767
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.12/site-packages/cocotb
+     0.00ns INFO     cocotb.regression                  pytest not found, install it to enable better AssertionError messages
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_mcu.spi_boot_gpio (1/6)
+729375.00ns INFO     cocotb.regression                  test_mcu.spi_boot_gpio passed
+729375.00ns INFO     cocotb.regression                  running test_mcu.uart_boot_gpio (2/6)
+4172187.50ns INFO     cocotb.regression                  test_mcu.uart_boot_gpio passed
+4172187.50ns INFO     cocotb.regression                  running test_mcu.spi_boot_uart_tx (3/6)
+4382500.00ns INFO     cocotb.regression                  test_mcu.spi_boot_uart_tx passed
+4382500.00ns INFO     cocotb.regression                  running test_mcu.uart_boot_uart_tx (4/6)
+7306187.50ns INFO     cocotb.regression                  test_mcu.uart_boot_uart_tx passed
+7306187.50ns INFO     cocotb.regression                  running test_mcu.spi_boot_guard (5/6)
+7577875.00ns INFO     cocotb.regression                  test_mcu.spi_boot_guard passed
+7577875.00ns INFO     cocotb.regression                  running test_mcu.uart_boot_guard (6/6)
+10562937.50ns INFO     cocotb.regression                  test_mcu.uart_boot_guard passed
+10562937.50ns INFO     cocotb.regression                  **************************************************************************************
+                                                          ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                          **************************************************************************************
+                                                          ** test_mcu.spi_boot_gpio         PASS      729375.00           2.20     331773.72  **
+                                                          ** test_mcu.uart_boot_gpio        PASS     3442812.50           7.24     475390.41  **
+                                                          ** test_mcu.spi_boot_uart_tx      PASS      210312.50           1.05     199923.61  **
+                                                          ** test_mcu.uart_boot_uart_tx     PASS     2923687.50           7.21     405690.07  **
+                                                          ** test_mcu.spi_boot_guard        PASS      271687.50           1.25     217583.98  **
+                                                          ** test_mcu.uart_boot_guard       PASS     2985062.50           5.82     513250.40  **
+                                                          **************************************************************************************
+                                                          ** TESTS=6 PASS=6 FAIL=0 SKIP=0           10562937.50          24.77     426427.81  **
+                                                          **************************************************************************************
+make[2]: Leaving directory './verification'
+make[1]: Leaving directory './verification'
