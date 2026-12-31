@@ -1,0 +1,258 @@
+./.venv/lib/python3.12/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:66: Using MODULE is deprecated, please use COCOTB_TEST_MODULES instead.
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.12.4 interpreter at ./.venv/bin/python
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with 1798688793
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.12/site-packages/cocotb
+     0.00ns INFO     cocotb.regression                  pytest not found, install it to enable better AssertionError messages
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_mcu.spi_boot_gpio (1/6)
+134968.75ns WARNING  ..Test spi_boot_gpio.spi_boot_gpio RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+                                                        Traceback (most recent call last):
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/regression.py", line 378, in func
+                                                            await with_timeout(f(*args, **kwargs), timeout, self._test.timeout_unit)
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 411, in with_timeout
+                                                            res = await First(timeout_timer, trigger)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 203, in _wait
+                                                            return completed[0].result()
+                                                                   ^^^^^^^^^^^^^^^^^^^^^
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                            return cast("Outcome[ResultType]", self._outcome).get()
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                            raise self.error
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 73, in _wait_callback
+                                                            return await trigger
+                                                                   ^^^^^^^^^^^^^
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 493, in __await__
+                                                            return self.result()
+                                                                   ^^^^^^^^^^^^^
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                            return cast("Outcome[ResultType]", self._outcome).get()
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                          File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                            raise self.error
+                                                          File "./verification/tests/mcu/test_mcu.py", line 278, in spi_boot_gpio
+                                                            await run_gpio(dut, "spi")
+                                                          File "./verification/tests/mcu/test_mcu.py", line 213, in run_gpio
+                                                            b, flash = await boot(dut, "gpio", path)
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                          File "./verification/tests/mcu/test_mcu.py", line 195, in boot
+                                                            b.check_image()
+                                                          File "./verification/tests/mcu/test_mcu.py", line 146, in check_image
+                                                            assert not bad, (
+                                                                   ^^^^^^^
+                                                        AssertionError: RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+134968.75ns WARNING  cocotb.regression                  test_mcu.spi_boot_gpio failed
+134968.75ns INFO     cocotb.regression                  running test_mcu.uart_boot_gpio (2/6)
+2984187.50ns WARNING  ..st uart_boot_gpio.uart_boot_gpio RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/regression.py", line 378, in func
+                                                             await with_timeout(f(*args, **kwargs), timeout, self._test.timeout_unit)
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 411, in with_timeout
+                                                             res = await First(timeout_timer, trigger)
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 203, in _wait
+                                                             return completed[0].result()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 73, in _wait_callback
+                                                             return await trigger
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 493, in __await__
+                                                             return self.result()
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./verification/tests/mcu/test_mcu.py", line 283, in uart_boot_gpio
+                                                             await run_gpio(dut, "uart")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 213, in run_gpio
+                                                             b, flash = await boot(dut, "gpio", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 195, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 146, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+2984187.50ns WARNING  cocotb.regression                  test_mcu.uart_boot_gpio failed
+2984187.50ns INFO     cocotb.regression                  running test_mcu.spi_boot_uart_tx (3/6)
+3119218.75ns WARNING  ..pi_boot_uart_tx.spi_boot_uart_tx RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/regression.py", line 378, in func
+                                                             await with_timeout(f(*args, **kwargs), timeout, self._test.timeout_unit)
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 411, in with_timeout
+                                                             res = await First(timeout_timer, trigger)
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 203, in _wait
+                                                             return completed[0].result()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 73, in _wait_callback
+                                                             return await trigger
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 493, in __await__
+                                                             return self.result()
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./verification/tests/mcu/test_mcu.py", line 288, in spi_boot_uart_tx
+                                                             await run_uart(dut, "spi")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 251, in run_uart
+                                                             b, flash = await boot(dut, "uart", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 195, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 146, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+3119218.75ns WARNING  cocotb.regression                  test_mcu.spi_boot_uart_tx failed
+3119218.75ns INFO     cocotb.regression                  running test_mcu.uart_boot_uart_tx (4/6)
+5968437.50ns WARNING  ..t_boot_uart_tx.uart_boot_uart_tx RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/regression.py", line 378, in func
+                                                             await with_timeout(f(*args, **kwargs), timeout, self._test.timeout_unit)
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 411, in with_timeout
+                                                             res = await First(timeout_timer, trigger)
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 203, in _wait
+                                                             return completed[0].result()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 73, in _wait_callback
+                                                             return await trigger
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 493, in __await__
+                                                             return self.result()
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./verification/tests/mcu/test_mcu.py", line 293, in uart_boot_uart_tx
+                                                             await run_uart(dut, "uart")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 251, in run_uart
+                                                             b, flash = await boot(dut, "uart", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 195, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 146, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+5968437.50ns WARNING  cocotb.regression                  test_mcu.uart_boot_uart_tx failed
+5968437.50ns INFO     cocotb.regression                  running test_mcu.spi_boot_guard (5/6)
+6103468.75ns WARNING  ..st spi_boot_guard.spi_boot_guard RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/regression.py", line 378, in func
+                                                             await with_timeout(f(*args, **kwargs), timeout, self._test.timeout_unit)
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 411, in with_timeout
+                                                             res = await First(timeout_timer, trigger)
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 203, in _wait
+                                                             return completed[0].result()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 73, in _wait_callback
+                                                             return await trigger
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 493, in __await__
+                                                             return self.result()
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./verification/tests/mcu/test_mcu.py", line 298, in spi_boot_guard
+                                                             await run_guard(dut, "spi")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 258, in run_guard
+                                                             b, flash = await boot(dut, "guard", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 195, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 146, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)
+6103468.75ns WARNING  cocotb.regression                  test_mcu.spi_boot_guard failed
+6103468.75ns INFO     cocotb.regression                  running test_mcu.uart_boot_guard (6/6)
+8952687.50ns WARNING  .. uart_boot_guard.uart_boot_guard RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/regression.py", line 378, in func
+                                                             await with_timeout(f(*args, **kwargs), timeout, self._test.timeout_unit)
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 411, in with_timeout
+                                                             res = await First(timeout_timer, trigger)
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 203, in _wait
+                                                             return completed[0].result()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_extended_awaitables.py", line 73, in _wait_callback
+                                                             return await trigger
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 493, in __await__
+                                                             return self.result()
+                                                                    ^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/task.py", line 450, in result
+                                                             return cast("Outcome[ResultType]", self._outcome).get()
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./.venv/lib/python3.12/site-packages/cocotb/_outcomes.py", line 51, in get
+                                                             raise self.error
+                                                           File "./verification/tests/mcu/test_mcu.py", line 303, in uart_boot_guard
+                                                             await run_guard(dut, "uart")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 258, in run_guard
+                                                             b, flash = await boot(dut, "guard", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 195, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 146, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)
+8952687.50ns WARNING  cocotb.regression                  test_mcu.uart_boot_guard failed
+8952687.50ns INFO     cocotb.regression                  **************************************************************************************
+                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         **************************************************************************************
+                                                         ** test_mcu.spi_boot_gpio         FAIL      134968.75           0.70     193237.99  **
+                                                         ** test_mcu.uart_boot_gpio        FAIL     2849218.75           5.41     526579.13  **
+                                                         ** test_mcu.spi_boot_uart_tx      FAIL      135031.25           0.83     162389.63  **
+                                                         ** test_mcu.uart_boot_uart_tx     FAIL     2849218.75           5.17     550826.23  **
+                                                         ** test_mcu.spi_boot_guard        FAIL      135031.25           0.62     218137.81  **
+                                                         ** test_mcu.uart_boot_guard       FAIL     2849218.75           5.77     493649.80  **
+                                                         **************************************************************************************
+                                                         ** TESTS=6 PASS=0 FAIL=6 SKIP=0            8952687.50          18.52     483468.60  **
+                                                         **************************************************************************************
+make[3]: *** [./.venv/lib/python3.12/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:67: ./verification/sim_build/record-f4bnfg6q/mcu-negative/results.xml] Error 6
+make[2]: *** [./.venv/lib/python3.12/site-packages/cocotb_tools/makefiles/Makefile.inc:17: sim] Error 2
+6 test(s), 0 unexpected outcome(s)
+mcu-negative: PASS (all six cases rejected byte 111)

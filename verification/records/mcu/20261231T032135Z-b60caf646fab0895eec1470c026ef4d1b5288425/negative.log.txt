@@ -1,0 +1,113 @@
+./.venv/lib/python3.12/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:66: Using MODULE is deprecated, please use COCOTB_TEST_MODULES instead.
+     -.--ns INFO     gpi                                ..mbed/gpi_embed.cpp:93   in _embed_init_python              Using Python 3.12.4 interpreter at ./.venv/bin/python3
+     -.--ns INFO     gpi                                ../gpi/GpiCommon.cpp:79   in gpi_print_registered_impl       VPI registered
+     0.00ns INFO     cocotb                             Running on Icarus Verilog version 13.0 (stable)
+     0.00ns INFO     cocotb                             Seeding Python random module with 1798687283
+     0.00ns INFO     cocotb                             Initialized cocotb v2.0.1 from ./.venv/lib/python3.12/site-packages/cocotb
+     0.00ns INFO     cocotb.regression                  pytest not found, install it to enable better AssertionError messages
+     0.00ns INFO     cocotb                             Running tests
+     0.00ns INFO     cocotb.regression                  running test_mcu.spi_boot_gpio (1/6)
+135062.50ns WARNING  ..Test spi_boot_gpio.spi_boot_gpio RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+                                                        Traceback (most recent call last):
+                                                          File "./verification/tests/mcu/test_mcu.py", line 275, in spi_boot_gpio
+                                                            await run_gpio(dut, "spi")
+                                                          File "./verification/tests/mcu/test_mcu.py", line 210, in run_gpio
+                                                            b, flash = await boot(dut, "gpio", path)
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                          File "./verification/tests/mcu/test_mcu.py", line 185, in boot
+                                                            b.check_image()
+                                                          File "./verification/tests/mcu/test_mcu.py", line 138, in check_image
+                                                            assert not bad, (
+                                                                   ^^^^^^^
+                                                        AssertionError: RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+135062.50ns WARNING  cocotb.regression                  test_mcu.spi_boot_gpio failed
+135062.50ns INFO     cocotb.regression                  running test_mcu.uart_boot_gpio (2/6)
+2984312.50ns WARNING  ..st uart_boot_gpio.uart_boot_gpio RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./verification/tests/mcu/test_mcu.py", line 280, in uart_boot_gpio
+                                                             await run_gpio(dut, "uart")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 210, in run_gpio
+                                                             b, flash = await boot(dut, "gpio", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 185, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 138, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+2984312.50ns WARNING  cocotb.regression                  test_mcu.uart_boot_gpio failed
+2984312.50ns INFO     cocotb.regression                  running test_mcu.spi_boot_uart_tx (3/6)
+3119437.50ns WARNING  ..pi_boot_uart_tx.spi_boot_uart_tx RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./verification/tests/mcu/test_mcu.py", line 285, in spi_boot_uart_tx
+                                                             await run_uart(dut, "spi")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 248, in run_uart
+                                                             b, flash = await boot(dut, "uart", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 185, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 138, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+3119437.50ns WARNING  cocotb.regression                  test_mcu.spi_boot_uart_tx failed
+3119437.50ns INFO     cocotb.regression                  running test_mcu.uart_boot_uart_tx (4/6)
+5968687.50ns WARNING  ..t_boot_uart_tx.uart_boot_uart_tx RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./verification/tests/mcu/test_mcu.py", line 290, in uart_boot_uart_tx
+                                                             await run_uart(dut, "uart")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 248, in run_uart
+                                                             b, flash = await boot(dut, "uart", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 185, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 138, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)
+5968687.50ns WARNING  cocotb.regression                  test_mcu.uart_boot_uart_tx failed
+5968687.50ns INFO     cocotb.regression                  running test_mcu.spi_boot_guard (5/6)
+6103812.50ns WARNING  ..st spi_boot_guard.spi_boot_guard RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./verification/tests/mcu/test_mcu.py", line 295, in spi_boot_guard
+                                                             await run_guard(dut, "spi")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 255, in run_guard
+                                                             b, flash = await boot(dut, "guard", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 185, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 138, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)
+6103812.50ns WARNING  cocotb.regression                  test_mcu.spi_boot_guard failed
+6103812.50ns INFO     cocotb.regression                  running test_mcu.uart_boot_guard (6/6)
+8953062.50ns WARNING  .. uart_boot_guard.uart_boot_guard RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)
+                                                         Traceback (most recent call last):
+                                                           File "./verification/tests/mcu/test_mcu.py", line 300, in uart_boot_guard
+                                                             await run_guard(dut, "uart")
+                                                           File "./verification/tests/mcu/test_mcu.py", line 255, in run_guard
+                                                             b, flash = await boot(dut, "guard", path)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                           File "./verification/tests/mcu/test_mcu.py", line 185, in boot
+                                                             b.check_image()
+                                                           File "./verification/tests/mcu/test_mcu.py", line 138, in check_image
+                                                             assert not bad, (
+                                                                    ^^^^^^^
+                                                         AssertionError: RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)
+8953062.50ns WARNING  cocotb.regression                  test_mcu.uart_boot_guard failed
+8953062.50ns INFO     cocotb.regression                  **************************************************************************************
+                                                         ** TEST                          STATUS  SIM TIME (ns)  REAL TIME (s)  RATIO (ns/s) **
+                                                         **************************************************************************************
+                                                         ** test_mcu.spi_boot_gpio         FAIL      135062.50           0.48     279274.75  **
+                                                         ** test_mcu.uart_boot_gpio        FAIL     2849250.00           3.63     785797.87  **
+                                                         ** test_mcu.spi_boot_uart_tx      FAIL      135125.00           0.52     258532.67  **
+                                                         ** test_mcu.uart_boot_uart_tx     FAIL     2849250.00           3.59     792858.03  **
+                                                         ** test_mcu.spi_boot_guard        FAIL      135125.00           0.52     260295.80  **
+                                                         ** test_mcu.uart_boot_guard       FAIL     2849250.00           3.61     789460.48  **
+                                                         **************************************************************************************
+                                                         ** TESTS=6 PASS=0 FAIL=6 SKIP=0            8953062.50          12.37     723776.33  **
+                                                         **************************************************************************************
+make[3]: *** [./.venv/lib/python3.12/site-packages/cocotb_tools/makefiles/simulators/Makefile.icarus:67: ./verification/sim_build/mcu-negative/results.xml] Error 6
+make[2]: *** [./.venv/lib/python3.12/site-packages/cocotb_tools/makefiles/Makefile.inc:17: sim] Error 2
+mcu-negative: PASS (the bench rejected the corrupted byte and exited nonzero)

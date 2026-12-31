@@ -1,0 +1,11 @@
+<testsuites name="results">
+  <testsuite name="all" package="all">
+    <property name="random_seed" value="1798688767" />
+    <testcase name="spi_boot_gpio" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="276" time="2.198410987854004" sim_time_ns="729375.0" ratio_time="331773.7238531477" />
+    <testcase name="uart_boot_gpio" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="281" time="7.242074012756348" sim_time_ns="3442812.499" ratio_time="475390.4051430232" />
+    <testcase name="spi_boot_uart_tx" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="286" time="1.051964282989502" sim_time_ns="210312.49899999984" ratio_time="199923.61185717047" />
+    <testcase name="uart_boot_uart_tx" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="291" time="7.20670223236084" sim_time_ns="2923687.499" ratio_time="405690.06526612525" />
+    <testcase name="spi_boot_guard" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="296" time="1.2486557960510254" sim_time_ns="271687.49899999984" ratio_time="217583.98099719192" />
+    <testcase name="uart_boot_guard" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="301" time="5.815996408462524" sim_time_ns="2985062.499" ratio_time="513250.40274381975" />
+  </testsuite>
+</testsuites>

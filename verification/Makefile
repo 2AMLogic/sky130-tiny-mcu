@@ -119,6 +119,45 @@ periph:
 	    SIM_BUILD=$(PERIPH_BUILD)
 	@! grep -q -E '<(failure|error)' $(PERIPH_BUILD)/results.xml
 
+# The integrated MCU (../rtl/tiny_mcu.v), boot to firmware. The ring
+# oscillator is replaced by a deterministic clock; SERV is the pinned checkout.
+# `mcu` writes no record (tools/record_mcu.py does). MCU_CORRUPT_BYTE=N sends a
+# wrong byte N against the fixed expected image and must fail.
+MCU_TEST := $(ROOT)/tests/mcu
+MCU_BUILD ?= $(ROOT)/sim_build/mcu
+MCU_CASES := spi_boot_gpio uart_boot_gpio spi_boot_uart_tx uart_boot_uart_tx \
+    spi_boot_guard uart_boot_guard
+MCU_RTL = $(CORE_RTL) $(addprefix $(RTL)/,latch_ram.v mcu_memory.v tiny_periph.v \
+    periph_timer.v periph_uart.v periph_gpio.v tiny_mcu.v) $(BOOT_RTL)
+
+.PHONY: mcu mcu-negative
+mcu: core-pin
+	$(CHECK_COCOTB)
+	$(CHECK_IVERILOG)
+	@mkdir -p $(MCU_BUILD)
+	@rm -f $(MCU_BUILD)/results.xml
+	PYTHONPATH=$(ROOT)/tests/boot:$$PYTHONPATH $(MAKE) -B -f $(ROOT)/cocotb.mk SIM=icarus \
+	    TESTDIR=$(MCU_TEST) TOPLEVEL=tb_mcu MODULE=test_mcu \
+	    VERILOG_SOURCES="$(MCU_RTL) $(MCU_TEST)/ring_oscillator_sim.v $(MCU_TEST)/tb_mcu.v" \
+	    COCOTB_HDL_TIMEUNIT=1ns COCOTB_HDL_TIMEPRECISION=1ps \
+	    COCOTB_RESULTS_FILE=$(MCU_BUILD)/results.xml \
+	    SIM_BUILD=$(MCU_BUILD) >$(MCU_BUILD)/mcu.log 2>&1 \
+	    || { tail -60 $(MCU_BUILD)/mcu.log >&2; exit 1; }
+	@$(PYTHON_BIN) $(ROOT)/tools/check_results.py $(MCU_BUILD)/results.xml --cases $(MCU_CASES) \
+	    || { tail -60 $(MCU_BUILD)/mcu.log >&2; exit 1; }
+
+# Negative control: each boot/workload must fail with the byte-111 mismatch.
+mcu-negative: core-pin
+	@mkdir -p $(MCU_BUILD)-negative
+	@rm -f $(MCU_BUILD)-negative/results.xml $(MCU_BUILD)-negative/mcu.log
+	@if $(MAKE) mcu MCU_BUILD=$(MCU_BUILD)-negative MCU_CORRUPT_BYTE=111 \
+	    >$(MCU_BUILD)-negative/make.log 2>&1; then \
+	    echo "mcu-negative: FAIL, the corrupted image passed" >&2; exit 1; fi
+	@$(PYTHON_BIN) $(ROOT)/tools/check_results.py $(MCU_BUILD)-negative/results.xml \
+	    --cases $(MCU_CASES) --expect-assertion 'RAM image mismatch at byte 111:' \
+	    || { tail -60 $(MCU_BUILD)-negative/make.log >&2; exit 1; }
+	@echo "mcu-negative: PASS (all six cases rejected byte 111)"
+
 # All wrapper simulations compile the same verified sources and memory model.
 CORE_TEST := $(ROOT)/tests/core
 SERV := $(ROOT)/sim_build/serv

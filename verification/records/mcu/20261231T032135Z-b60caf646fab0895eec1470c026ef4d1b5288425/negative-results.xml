@@ -1,0 +1,23 @@
+<testsuites name="results">
+  <testsuite name="all" package="all">
+    <property name="random_seed" value="1798687283" />
+    <testcase name="spi_boot_gpio" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="273" time="0.48361873626708984" sim_time_ns="135062.5" ratio_time="279274.7465545019">
+      <failure error_type="AssertionError" error_msg="RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)" />
+    </testcase>
+    <testcase name="uart_boot_gpio" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="278" time="3.625932455062866" sim_time_ns="2849249.999" ratio_time="785797.869737372">
+      <failure error_type="AssertionError" error_msg="RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)" />
+    </testcase>
+    <testcase name="spi_boot_uart_tx" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="283" time="0.5226612091064453" sim_time_ns="135124.99899999984" ratio_time="258532.6721128069">
+      <failure error_type="AssertionError" error_msg="RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)" />
+    </testcase>
+    <testcase name="uart_boot_uart_tx" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="288" time="3.593644618988037" sim_time_ns="2849249.999" ratio_time="792858.0316331732">
+      <failure error_type="AssertionError" error_msg="RAM image mismatch at byte 111: got 0x5a, want 0xa5 (1 byte(s) differ)" />
+    </testcase>
+    <testcase name="spi_boot_guard" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="293" time="0.5191209316253662" sim_time_ns="135124.99899999984" ratio_time="260295.80155229694">
+      <failure error_type="AssertionError" error_msg="RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)" />
+    </testcase>
+    <testcase name="uart_boot_guard" classname="test_mcu" file="./verification/tests/mcu/test_mcu.py" lineno="298" time="3.6091103553771973" sim_time_ns="2849249.999" ratio_time="789460.4815158714">
+      <failure error_type="AssertionError" error_msg="RAM image mismatch at byte 111: got 0xff, want 0x00 (1 byte(s) differ)" />
+    </testcase>
+  </testsuite>
+</testsuites>

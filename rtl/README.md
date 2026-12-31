@@ -3,6 +3,24 @@
 Verilog sources for the SERV core wrapper, shared firmware and register
 memory, reset and boot loaders, and peripherals.
 
+## MCU top
+
+`tiny_mcu` connects the ring oscillator, `boot_top`, `tiny_mcu_core`,
+`mcu_memory` (`RF_REGS=32`) and `tiny_periph` on one clock. `core_rst` from
+the boot block holds the core and peripherals in reset and gives the loader
+the RAM. Pins 3 to 6 are `pad_in`, `pad_out` and `pad_oe`; pad cells are not
+instantiated. The peripherals resolve PINMUX, so the boot pin mux's two
+function selects are tied off.
+
+`make -C verification mcu` boots firmware through both load paths in RTL
+simulation, with a deterministic clock standing in for `ring_oscillator`.
+It shows the load, handoff, memory protection and GPIO / UART TX behavior
+([details](../verification/README.md#integrated-mcu),
+[records](../verification/records/mcu/)). It makes no timing, electrical or
+area claim. Still open: the package-pin clock switching of decision 0005
+(PINMUX bit 1 only forces GPIO0 to input), architectural signoff of the
+integrated MCU and physical implementation.
+
 ## SERV core
 
 `tiny_mcu_core` wraps unmodified upstream `servile`, which instantiates
@@ -83,8 +101,6 @@ Integration contract:
 Bench: `make -C verification boot`.
 
 ## Peripherals
-
-The peripherals await integration with the core and memory.
 
 | File | Holds |
 | --- | --- |
