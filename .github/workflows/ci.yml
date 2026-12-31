@@ -91,6 +91,15 @@ jobs:
         run: |
           . .venv/bin/activate
           make -C verification memory
+      - name: Integrated MCU boot-to-firmware bench and negative control
+        run: |
+          . .venv/bin/activate
+          make -C verification mcu
+          make -C verification mcu-negative
+      - name: MCU firmware images match their sources
+        run: |
+          sudo apt-get install -y binutils-riscv64-unknown-elf
+          verification/tests/mcu/build.sh --check
       - name: Records linter and its fixture test
         run: |
           python3 -I verification/tools/lint_records.py

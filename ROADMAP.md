@@ -12,7 +12,7 @@ and the comparison it rests on exist ([`CLAUDE.md`](CLAUDE.md)). The repo is
 also a canary for the open flow: friction with klayout-tools is filed against
 the tool, generically.
 
-Status as of 2026-12-29. This file orders the work. It is
+Status as of 2026-12-31. This file orders the work. It is
 not evidence: the evidence of record is the append-only tree under
 [`verification/records/`](verification/records/README.md), the ratified spec
 is whatever has merged under [`spec/`](spec/README.md), and the fixed-location
@@ -31,7 +31,13 @@ The README records `Design stage: spec` and
   ratified parameters. CI runs a program on it. Local runs compare its 39
   base signatures with SAIL and map the core to sky130 HD cells. The
   [core records](verification/records/core/) cover simulation and synthesis.
-  The integrated MCU, routed layout and post-layout area remain open.
+  Routed layout and post-layout area remain open.
+- **MCU integration (#101).** [`rtl/tiny_mcu.v`](rtl/README.md) composes the
+  core, latch memory, peripherals and boot block. `make -C verification mcu`
+  boots CSR-free firmware over SPI flash and UART in RTL simulation and checks
+  the image, handoff, memory protection, GPIO and UART TX
+  ([records](verification/records/mcu/)). Package-pin clock switching,
+  architectural signoff and physical implementation are deferred.
 - **Verification harness: done** (#2). `make -C verification smoke` runs a
   cocotb + Icarus test on a counter DUT and writes a record; CI runs it on
   every PR with a fail-not-skip guard
@@ -56,21 +62,12 @@ The README records `Design stage: spec` and
 ## Next blocks
 
 The deferred spec rows name the measurements each block needs for ratification.
-These work items can proceed independently of the core wrapper.
-
-- [#89](https://github.com/2AMLogic/sky130-tiny-mcu/issues/89) — build the
-  256-byte latch memory shared by firmware and the register file.
-- [#90](https://github.com/2AMLogic/sky130-tiny-mcu/issues/90) — build and test
-  the timer, UART and GPIO registers.
-- [#91](https://github.com/2AMLogic/sky130-tiny-mcu/issues/91) — implement reset
-  sequencing and the SPI and UART boot loaders.
-- [#92](https://github.com/2AMLogic/sky130-tiny-mcu/issues/92) — design the
-  ring oscillator and simulate startup and frequency.
+The component blocks (#88–#92) have merged.
 
 ## Integration and layout
 
-- Integrate the blocks, run the architectural tests for the implemented base
-  and verify both boot paths, memory protection and peripheral handoff.
+- Run the architectural tests for the implemented base on the integrated MCU.
+  Add the package-pin clock switching of decision 0005.
 - Take the MCU through the [gated implementation flow](flow/README.md). Record
   DRC, LVS and the full-MCU area on the same layout before updating the
   README’s measured-area field.

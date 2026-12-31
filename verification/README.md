@@ -7,12 +7,14 @@ party can run.
 
 | Path | Holds |
 | --- | --- |
-| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `boot` for the boot block, `periph` for peripheral RTL, `memory` for shared memory, `flow-smoke` for the implementation flow — see also the SERV wrapper targets below |
+| `Makefile`, `cocotb.mk` | the single runner entry point (cocotb + Icarus Verilog); `smoke` for the harness, `boot` for the boot block, `periph` for peripheral RTL, `mcu` for the integrated MCU, `memory` for shared memory, `flow-smoke` for the implementation flow — see also the SERV wrapper targets below |
 | `tests/smoke/` | the harness smoke test (`make smoke`): a trivial counter DUT and its cocotb module, self-contained, **not** design RTL |
 | `tests/boot/` | the reset and boot-loader bench (`make boot`) for `../rtl/boot/`: behavioral clock, SPI flash and UART host, RAM write-port monitor |
 | `tools/record_boot.py`, `tools/mutate_boot.py`, `tools/check_results.py` | record the boot bench with the boot synthesis; show the bench fails on broken RTL; turn a cocotb results file into an exit status |
 | `tests/periph/` | the standalone timer, UART and GPIO tests (`make periph`) on `../rtl/tiny_periph.v` |
 | `tools/run_periph.py` | runs `make periph` and the block area synthesis (`../flow/periph/`) and writes a `records/periph/` record; needs the flow pins |
+| `tests/mcu/` | the integrated boot-to-firmware bench (`make mcu`) on `../rtl/tiny_mcu.v`: CSR-free firmware sources and images, a deterministic clock in place of the ring oscillator |
+| `tools/record_mcu.py` | runs `make mcu` and `make mcu-negative` and writes a `records/mcu/` record |
 | `tools/lint_records.py` | linter for `records/` (stdlib only) |
 | `tools/run_flow_smoke.py` | the implementation-flow runner (`make flow-smoke`): drives the six `klt` verbs request-by-request, gates on their JSON envelopes, writes the append-only `records/flow-smoke/` record |
 | `tools/tests/` | good and bad record fixtures for the linter, the linter's fixture test, and the flow-smoke gate tests (`test_run_flow_smoke.py`, no PDK or EDA tools needed) |
@@ -104,6 +106,27 @@ are recorded under [records/memory/](records/memory/) for committed inputs.
 Runs with local input changes keep their results in `sim_build/memory/`.
 Routed pulse width, setup and hold across the ten corners remain for physical
 verification.
+
+## Integrated MCU
+
+With the simulation environment active, run `make -C verification mcu`. It
+fetches and checks the pinned SERV sources and boots three firmware images
+through the package pins, each over SPI flash and over UART:
+
+| Image | Checked at the pins |
+| --- | --- |
+| `gpio.S` | GPIO3 follows both levels of GPIO0 |
+| `uart.S` | the byte 0xA7 decoded on pin 5 |
+| `guard.S` | the report byte 0x3C: reads of `0x70`, `0x80`, `0x100` and two unimplemented peripheral addresses returned zero and x31 survived their writes |
+
+Every run checks the 112 RAM writes and latch contents against the image, RAM
+ownership during the load, the cleared GPIO registers and output enables at
+handoff, flash deselection, and the first fetch at address zero.
+`make -C verification mcu-negative` inverts byte 111 of the delivered image
+and passes only if the bench reports that mismatch and exits nonzero. The
+`.hex` images are committed; `tests/mcu/build.sh` rebuilds them with
+`riscv64-unknown-elf` binutils and `--check` compares them.
+[Records](records/mcu/)
 
 ## Cold start, implementation flow (`make flow-smoke`)
 
@@ -203,6 +226,8 @@ queue entries and pushes to `main`:
 | `make -C verification smoke` | the smoke test, on a clean checkout, writing a record |
 | `make -C verification boot` | the reset and boot-loader bench (simulation only, no record) |
 | `make -C verification periph` | the peripheral RTL tests (no record; area synthesis stays local) |
+| `make -C verification mcu`, `mcu-negative` | the integrated boot-to-firmware bench and its corrupted-byte control (no record) |
+| `tests/mcu/build.sh --check` | the committed MCU firmware images match their sources |
 | `make -C verification core-smoke`, `scripts/tests/test-core-pin.sh` | the checked SERV wrapper executes its program, and a changed source fails verification |
 | `make -C verification memory` | RTL retention, negative control, memory/RF transactions and the CSR fetch test |
 | `python3 -I verification/tools/lint_records.py` | the records tree (including the record the run just wrote) |
