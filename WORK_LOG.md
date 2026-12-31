@@ -9,6 +9,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-31
+
+- **PR #102**: Integrate tiny_mcu top with a boot-to-firmware bench
+- **Issue #101** (closed): Integrate core, memory, peripherals and boot into one tiny_mcu top with a boot-to-firmware bench
+
 ### 2026-12-29
 
 - **PR #99**: Record the full boot-clock ring grid and pick the 739-stage candidate
