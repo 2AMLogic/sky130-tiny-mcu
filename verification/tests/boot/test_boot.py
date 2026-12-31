@@ -219,6 +219,7 @@ class Flash:
         self.log = []                # one dict per transaction
         self.driving = False         # CIPO driven, as seen at the MCU
         self.cs_rise_at_mcu = None
+        self.cs_rise_was_driven = False
         self.cs_high_at_flash = 0.0
         self.min_deselect = None
         self._release = None
@@ -266,7 +267,6 @@ class Flash:
                     or self.b.monitoring):
                 continue
             cs, sclk, copi = self.pins()
-            await Timer(1, "ps")   # leave the read-only region
             if cs != prev_cs:
                 if not cs:
                     high = now() + D_OUT - self.cs_high_at_flash
@@ -281,6 +281,7 @@ class Flash:
                     out_bits, shift_in, nbits = [], 0, 0
                 else:
                     self.cs_rise_at_mcu = now()
+                    self.cs_rise_was_driven = bool(u(d.pad_oe) & 2)
                     self.cs_high_at_flash = now() + D_OUT
                     cocotb.start_soon(self._turn_off())
             elif not cs and sclk != prev_sclk:

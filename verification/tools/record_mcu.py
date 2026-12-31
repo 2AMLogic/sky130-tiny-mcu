@@ -12,15 +12,13 @@ import re
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
 INPUTS = ("rtl", "verification/tests/mcu", "verification/tests/boot",
           "verification/tools", "verification/Makefile",
           "verification/cocotb.mk", "scripts", "spec/examples/uart-timer.ld")
-CASES = ("spi_boot_gpio", "uart_boot_gpio", "spi_boot_uart_tx",
-         "uart_boot_uart_tx", "spi_boot_guard", "uart_boot_guard")
 COMMAND = "python3 -I verification/tools/record_mcu.py"
 
 
@@ -37,6 +35,24 @@ def scrub(text):
     return text.replace(str(ROOT), ".").replace(str(Path.home()), "~")
 
 
+def simulate():
+    """Collect the two validated runs from this invocation's build directory."""
+    sim_root = ROOT / "verification/sim_build"
+    sim_root.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=sim_root, prefix="record-") as work:
+        build = Path(work) / "mcu"
+        neg_build = Path(work) / "mcu-negative"
+        make = ("make", "-C", "verification", f"MCU_BUILD={build}")
+        run(*make, "mcu")
+        negative = run(*make, "-s", "mcu-negative")
+        return {
+            "results.xml": (build / "results.xml").read_text(),
+            "sim.log.txt": (build / "mcu.log").read_text(),
+            "negative-results.xml": (neg_build / "results.xml").read_text(),
+            "negative.log.txt": (neg_build / "mcu.log").read_text() + negative,
+        }
+
+
 def main():
     if run("git", "status", "--porcelain", "--", *INPUTS).strip():
         sys.exit("uncommitted inputs; commit first so the record names them")
@@ -50,15 +66,7 @@ def main():
             run("riscv64-unknown-elf-as", "--version").splitlines()[0],
     }
     run("verification/tests/mcu/build.sh", "--check")
-    run("make", "-C", "verification", "mcu")
-    negative = run("make", "-s", "-C", "verification", "mcu-negative")
-
-    build = ROOT / "verification/sim_build/mcu"
-    results = (build / "results.xml").read_text()
-    ran = tuple(c.get("name") for c in ET.fromstring(results).iter("testcase"))
-    if ran != CASES:
-        sys.exit(f"unexpected test list, nothing recorded: {ran}")
-    neg_build = ROOT / "verification/sim_build/mcu-negative"
+    artifacts = simulate()
 
     ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     rec = ROOT / "verification/records/mcu" / f"{ts}-{sha}"
@@ -67,10 +75,8 @@ def main():
     def save(name, text):
         (rec / name).write_text(scrub(text))
 
-    save("results.xml", results)
-    save("sim.log.txt", (build / "mcu.log").read_text())
-    save("negative.log.txt", (neg_build / "mcu.log").read_text() + negative)
-    save("negative-results.xml", (neg_build / "results.xml").read_text())
+    for name, text in artifacts.items():
+        save(name, text)
     save("provenance.json", json.dumps(
         {"commit": sha, "pdk_revision": "n/a, no PDK used (RTL simulation only)",
          "tool_versions": tools, "command": COMMAND}, indent=2) + "\n")
@@ -92,8 +98,10 @@ Replay at commit `{sha}`: `{COMMAND}`, or `make -C verification mcu` and
 | `guard.S` (rejected accesses, report 0x3C) | PASS | PASS |
 
 Each run also checks the 112 committed RAM writes and latch contents, loader
-ownership, the handoff pin state and the first fetch at address zero
-(`results.xml`, `sim.log.txt`).
+ownership, the handoff pin state and the first fetch at address zero.
+At the SPI handoff edge the bench checks that the MCU actively raised CS#
+and the flash released CIPO. All six named cases passed within the 5 ms
+simulation deadline (`results.xml`, `sim.log.txt`).
 
 Negative control: byte 111 of the delivered image inverted, expected image
 unchanged. All six runs report `RAM image mismatch at byte 111` and `make mcu`

@@ -121,9 +121,12 @@ through the package pins, each over SPI flash and over UART:
 
 Every run checks the 112 RAM writes and latch contents against the image, RAM
 ownership during the load, the cleared GPIO registers and output enables at
-handoff, flash deselection, and the first fetch at address zero.
+handoff, and the first fetch at address zero. At the SPI ownership transition
+the bench checks that pin 4 actively deasserted CS# and the modeled 14 ns
+CIPO release interval has elapsed. Each case has a 5 ms simulation deadline.
 `make -C verification mcu-negative` inverts byte 111 of the delivered image
-and passes only if the bench reports that mismatch and exits nonzero. The
+and requires all six cases to report that mismatch. The recorder runs both
+targets in a private build directory and archives their XML and logs. The
 `.hex` images are committed; `tests/mcu/build.sh` rebuilds them with
 `riscv64-unknown-elf` binutils and `--check` compares them.
 [Records](records/mcu/)

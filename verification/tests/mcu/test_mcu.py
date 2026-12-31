@@ -13,12 +13,15 @@ import os
 from pathlib import Path
 
 import cocotb
-from cocotb.triggers import FallingEdge, ReadOnly, Timer
+from cocotb.triggers import FallingEdge, ReadOnly, Timer, with_timeout
 
 from test_boot import D_RET, T_SHQZ, T_NOM, Flash, Host, now, u
 
 HERE = Path(__file__).resolve().parent
 IMAGE_BYTES = 112
+# The longest UART boot and GPIO polling waits fit in 5 ms at 16 MHz.
+# A simulation-time deadline also expires if the MCU clock never starts.
+CASE_TIMEOUT_MS = 5
 UART_BOOT_CYCLES = 40               # host bit period on the load path
 TX_DIVISOR, TX_BYTE = 64, 0xA7      # uart.S
 GUARD_OK = 0x3C                     # guard.S report byte
@@ -44,7 +47,6 @@ class Bench:
         self.monitoring = False
         self.writes = []            # loader writes at the RAM port
         self.last_write = None
-        self.released_at = None
         self.mem, self.ext = [], []  # accepted CPU transactions
         self.divisors = set()
 
@@ -70,8 +72,8 @@ class Bench:
             await FallingEdge(self.dut.clk)  # the values the next edge samples
             await ReadOnly()
             if u(x.core_rst):
-                self.released_at = None
                 self.gpio_regs_clear("in core reset")
+                self.expect(u(self.dut.pad_oe) & 2, "CS# floating during boot")
                 # RAM belongs to the loader: no fetch, no RF traffic
                 self.expect(not u(ram.i_ren), "RAM read while loader owns it")
                 self.expect(not u(mcu_mem.o_wb_ack), "CPU ack in core reset")
@@ -83,11 +85,9 @@ class Bench:
                                 and u(ram.i_wdata) == u(x.boot_data),
                                 "RAM write port does not carry the loader")
                     self.writes.append((a, u(ram.i_wdata)))
-                    self.last_write = now()
+                    # The sampled write commits at the next rising edge.
+                    self.last_write = now() + self.period / 2
                 continue
-            if self.released_at is None:
-                self.released_at = now()
-                self.check_handoff()
             self.expect(not u(x.boot_we), "loader write after handoff")
             self.divisors.add(u(x.u_periph.uart.o_divisor))
             if u(ram.i_wen):
@@ -110,17 +110,25 @@ class Bench:
                 if adr in REJECTED_EXT and not we:
                     self.expect(u(x.ext_rdt) == 0, f"read {adr:#x} not zero")
 
-    def check_handoff(self):
-        """First cycle with the core released."""
+    async def check_handoff(self, flash):
+        """Check pad ownership at the instant core reset is released."""
+        await FallingEdge(self.x.core_rst)
+        await ReadOnly()
         d = self.dut
         self.gpio_regs_clear("at handoff")
         self.expect(u(d.pad_oe) == 0,
                     f"runtime output enables at handoff: {u(d.pad_oe):04b}")
         self.expect(u(d.pad_out) & 2, "CS# value low at handoff")
         self.expect(self.last_write is not None
-                    and self.released_at > self.last_write,
+                    and now() > self.last_write,
                     "handoff not after the last boot write")
         self.expect(not self.mem, "CPU access before handoff")
+        if flash:
+            flash.check_protocol(0)
+            self.expect(flash.cs_rise_at_mcu is not None and flash.cs_rise_was_driven,
+                        "CS# was not actively driven high before handoff")
+            self.expect(not flash.driving and now() >= flash.cs_high_at_flash + T_SHQZ + D_RET,
+                        "handoff before the flash released CIPO")
 
     async def wait(self, cond, cycles, what):
         for _ in range(cycles):
@@ -173,6 +181,7 @@ async def boot(dut, name, path):
         b.latch(i).value = expected[i] ^ 0xFF
     b.monitoring = True
     b.tasks.append(cocotb.start_soon(b.monitor()))
+    handoff = cocotb.start_soon(b.check_handoff(flash))
     await b.cycles(4)
     dut.reset_n.value = 1
 
@@ -181,15 +190,9 @@ async def boot(dut, name, path):
         host = Host(b, UART_BOOT_CYCLES)
         await host.idle()
         await host.load(sent)                           # 55h, then the image
-    await b.wait(lambda: b.released_at is not None, 6000, "handoff")
+    await with_timeout(handoff, 6000 * T_NOM, "ns")
+    b.check()
     b.check_image()
-
-    if flash:
-        flash.check_protocol(0)
-        b.expect(flash.cs_rise_at_mcu is not None, "flash never deselected")
-        b.expect(not flash.driving, "flash still drives pin 6 at handoff")
-        b.expect(b.released_at > flash.cs_high_at_flash + T_SHQZ + D_RET,
-                 "handoff before the flash released the pins")
 
     await b.wait(lambda: b.mem, 100, "first fetch")
     b.expect(b.mem[0] == (0, 0, 1),
@@ -270,31 +273,31 @@ async def run_guard(dut, path):
     finish(b, flash)
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=CASE_TIMEOUT_MS, timeout_unit="ms")
 async def spi_boot_gpio(dut):
     await run_gpio(dut, "spi")
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=CASE_TIMEOUT_MS, timeout_unit="ms")
 async def uart_boot_gpio(dut):
     await run_gpio(dut, "uart")
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=CASE_TIMEOUT_MS, timeout_unit="ms")
 async def spi_boot_uart_tx(dut):
     await run_uart(dut, "spi")
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=CASE_TIMEOUT_MS, timeout_unit="ms")
 async def uart_boot_uart_tx(dut):
     await run_uart(dut, "uart")
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=CASE_TIMEOUT_MS, timeout_unit="ms")
 async def spi_boot_guard(dut):
     await run_guard(dut, "spi")
 
 
-@cocotb.test()
+@cocotb.test(timeout_time=CASE_TIMEOUT_MS, timeout_unit="ms")
 async def uart_boot_guard(dut):
     await run_guard(dut, "uart")
