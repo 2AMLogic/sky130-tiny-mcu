@@ -6,7 +6,7 @@ The body below is a snapshot of GitHub label state as of the last merged docs-ma
 
 <!-- Maintained automatically by the Guide triage agent. Manual edits are fine but may be overwritten. -->
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-30T08:12:18Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T08:08:07Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -59,7 +59,7 @@ _None._
 
 Issues carrying `loom:curated`.
 
-_None._
+- **#3**: Track the gap to T1 (klayout-tools design-evidence-tiers.md) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -81,7 +81,7 @@ _None._
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 0 |
+| Curated | 1 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
